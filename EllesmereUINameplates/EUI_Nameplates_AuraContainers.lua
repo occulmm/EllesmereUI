@@ -1175,13 +1175,12 @@ end
 
 -- Frame caps of the buff groups: Magic (every dispellable buff while unsplit),
 -- non-Magic, plain. Unset = 4 per group. A picked Max Buffs is shared between
--- the groups in use; each of them keeps at least one, so no kind is ever hidden.
+-- the groups in use, dispellable first: at 1 only a dispellable buff shows.
 local function BuffCaps()
     local split = NPB.Split()
     local plain = BuffFilterPlain() ~= nil
     local total = PVal("maxBuffs")
     if not total then return 4, split and 4 or 0, plain and 4 or 0 end
-    total = math.max(3, total)
     local plainCap = plain and math.floor(total / 2) or 0
     local glow = total - plainCap
     local glow2 = split and math.floor(glow / 2) or 0
