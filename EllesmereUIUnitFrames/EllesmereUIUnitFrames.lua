@@ -1729,7 +1729,7 @@ ns.healthBarTextureOrder = healthBarTextureOrder
 ns.healthBarTextureNames = healthBarTextureNames
 
 -- Units drawn the boss frame way: boss1-5 and the arena enemies.
-ns.UF_BOSS_STYLE_UNITS = { "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3" }
+ns.UF_BOSS_STYLE_UNITS = { "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3", "arena4", "arena5" }
 function ns.UF_IsBossUnit(unit)
     return unit ~= nil and (unit:match("^boss%d$") or unit:match("^arena%d$")) ~= nil
 end
@@ -3072,7 +3072,7 @@ local unitSettingsKey = {
     player = "player", target = "target", targettarget = "targettarget",
     pet = "pet", focus = "focus", focustarget = "focustarget",
     boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
-    arena1 = "arena", arena2 = "arena", arena3 = "arena",
+    arena1 = "arena", arena2 = "arena", arena3 = "arena", arena4 = "arena", arena5 = "arena",
 }
 local function GetSettingsForUnit(unit)
     local p = db.profile
