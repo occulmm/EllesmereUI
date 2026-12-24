@@ -1520,9 +1520,11 @@ defaults.profile.arena = {
     ccY = 0,
     showDR = false,
     drAnchor = "bottom",
+    drStacked = false,
     drSize = 24,
     drX = 0,
     drY = 0,
+    healerPowerOnly = false,
 }
 ns.UF_ARENA_OWN = { bossSync = true, buffDispelBorder = true }
 for k in pairs(defaults.profile.arena) do ns.UF_ARENA_OWN[k] = true end
