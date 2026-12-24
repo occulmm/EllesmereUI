@@ -1478,6 +1478,14 @@ local defaults = {
         dispelColorBleed   = { r = 0.75,  g = 0.15,  b = 0.15 },
     }
 }
+
+-- Arena frames start from the boss look. Off by default.
+defaults.profile.arena = CopyTable(defaults.profile.boss)
+defaults.profile.arena.enabled = false
+defaults.profile.arena.raidMarkerEnabled = false
+defaults.profile.arena.posX = 500
+defaults.profile.arena.posY = 100
+defaults.profile.arena.stackSpacing = 70
 local frames = {}
 local SpecHasClassPower  -- forward declaration; defined after CLASS_POWER_TYPES
 
@@ -1681,6 +1689,7 @@ ns.healthBarTextureNames = healthBarTextureNames
 local function UnitToSettingsKey(unit)
     if not unit then return nil end
     if unit:match("^boss%d$") then return "boss" end
+    if unit:match("^arena%d$") then return "arena" end
     if unit == "pet" then return "pet" end
     if db.profile[unit] then return unit end
     return nil
@@ -3014,6 +3023,7 @@ local unitSettingsKey = {
     player = "player", target = "target", targettarget = "targettarget",
     pet = "pet", focus = "focus", focustarget = "focustarget",
     boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
+    arena1 = "arena", arena2 = "arena", arena3 = "arena",
 }
 local function GetSettingsForUnit(unit)
     local p = db.profile

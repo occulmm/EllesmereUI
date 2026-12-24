@@ -1200,10 +1200,13 @@ local function StyleBossFrame(frame, unit)
 
     PP.Size(frame, totalWidth, bossBarHeight)
 
-    frame.Castbar = CreateCastBar(frame, unit, settings)
-    SetupShowOnCastBar(frame, unit)
+    -- Arena frames have no cast bar or auras yet.
+    if not unit:match("^arena") then
+        frame.Castbar = CreateCastBar(frame, unit, settings)
+        SetupShowOnCastBar(frame, unit)
 
-    CreateTargetAuras(frame, unit)
+        CreateTargetAuras(frame, unit)
+    end
 
     CreateUnifiedBorder(frame, unit)
     UpdateBordersForScale(frame, unit)

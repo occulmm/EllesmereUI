@@ -1867,6 +1867,8 @@ local function InitializeFrames()
     ns.UF_MiniLateOK = { pet = petFrameSource == "hidden", targettarget = totFrameSource == "hidden",
         focustarget = ftFrameSource == "hidden" }
 
+    ns.UF_SpawnArenaFrames(SetupUnitMenu)
+
     local bossFrameSource = ns.GetUnitFrameSource("boss")
     if bossFrameSource == "eui" then
     local bossPos = db.profile.positions.boss

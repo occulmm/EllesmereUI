@@ -3259,6 +3259,37 @@ initFrame:SetScript("OnEvent", function(self)
         -------------------------------------------------------------------
         y = -ns.UFO_BuildBossOptions(W, parent, y)
 
+        -- Arena frames share this page.
+        do
+            local arena = ns.db.profile.arena
+            local _, h = W:SectionHeader(parent, "ARENA FRAMES", y);  y = y - h
+            _, h = W:DualRow(parent, y,
+                { type="toggle", text="Enable Arena Frames", undoReload=true,
+                  getValue=function() return arena.enabled == true end,
+                  setValue=function(v)
+                      arena.enabled = v and true or false
+                      EllesmereUI:ShowConfirmPopup({
+                          title       = "Reload Required",
+                          message     = "Turning arena frames on or off requires a UI reload.",
+                          confirmText = "Reload Now",
+                          cancelText  = "Later",
+                          reload      = true,
+                      })
+                  end },
+                { type="slider", text="Spacing", min=30, max=150, step=1,
+                  getValue=function() return arena.stackSpacing end,
+                  setValue=function(v) arena.stackSpacing = v; ns.UF_PositionArenaFrames() end }
+            );  y = y - h
+            _, h = W:DualRow(parent, y,
+                { type="slider", text="Position X", min=-1000, max=1000, step=1,
+                  getValue=function() return arena.posX end,
+                  setValue=function(v) arena.posX = v; ns.UF_PositionArenaFrames() end },
+                { type="slider", text="Position Y", min=-600, max=600, step=1,
+                  getValue=function() return arena.posY end,
+                  setValue=function(v) arena.posY = v; ns.UF_PositionArenaFrames() end }
+            );  y = y - h
+        end
+
         -------------------------------------------------------------------
         --  CLICK NAVIGATION  (mirrors the Mini Frames page)
         -------------------------------------------------------------------
