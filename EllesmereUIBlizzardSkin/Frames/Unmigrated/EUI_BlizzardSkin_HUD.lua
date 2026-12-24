@@ -455,7 +455,8 @@ local GetFFD = I.GetFFD
         if v > MAX_MIN_BAR_PX then return MAX_MIN_BAR_PX end
         return v
     end
-local function ReadCornerRadius()
+
+    local function ReadCornerRadius()
         local v = EllesmereUIDB and EllesmereUIDB.blizzWinCornerRadius
         local maxR = (EllesmereUI and EllesmereUI.ROUNDED_MAX_RADIUS) or 12
         if type(v) ~= "number" or v <= 0 then return 0 end
@@ -605,7 +606,7 @@ local function ReadCornerRadius()
     -- Local copy: KidsOf is declared further down, and a `local function` is
     -- not in scope for code written above it -- the reference would resolve to
     -- a nil global and the pcall around it would swallow the failure silently.
-local function BarKids(f) return { f:GetChildren() } end
+    local function BarKids(f) return { f:GetChildren() } end
     local function HideBarArt(bar)
         local okF, fill = SafeRead(bar, "GetStatusBarTexture")
         if okF and fill then pcall(fill.SetAlpha, fill, 0) end
@@ -661,6 +662,19 @@ local function BarKids(f) return { f:GetChildren() } end
         local changed = false
         if cn ~= mn or cx ~= mx then c:SetMinMaxValues(mn, mx); changed = true end
         if c:GetValue() ~= v then c:SetValue(v); changed = true end
+        -- An empty bar (a flag score of 0/3) keeps its fill across the whole
+        -- bar until its value first moves, so the fill itself goes.
+        local fill = c:GetStatusBarTexture()
+        if fill and v <= mn then
+            local a = fill:GetAlpha()
+            if a > 0 then
+                c.euiFillAlpha = a
+                fill:SetAlpha(0)
+            end
+        elseif fill and c.euiFillAlpha then
+            fill:SetAlpha(c.euiFillAlpha)
+            c.euiFillAlpha = nil
+        end
 
         local blabel = bar.Label
         local txt
