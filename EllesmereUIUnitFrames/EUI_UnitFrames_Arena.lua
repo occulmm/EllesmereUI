@@ -16,6 +16,9 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 --  icon is an AuraKit container (Blizzard's DebuffFrame cannot move: it calls
 --  into its parent).
 --
+--  WoW Forever has no specs and loads no CompactArenaFrame: no spec, role,
+--  trinket, DR or placeholders there, only the frames, auras and CC icon.
+--
 --  Each slot also has a placeholder under its unit frame, laid out like it: it
 --  shows the opponent before the gates open, and again while the unit is out
 --  of sight.
@@ -28,6 +31,7 @@ local db
 I.dbSetters[#I.dbSetters + 1] = function(v) db = v end
 
 local COUNT = 3
+local IS_FOREVER = EllesmereUI.IS_FOREVER == true
 local spawned = false
 -- Per Blizzard trinket frame: our anchor state (never written onto the frame).
 local trinkets = setmetatable({}, { __mode = "k" })
@@ -172,6 +176,7 @@ end
 
 -- The number of opponents whose spec the game knows, 0 outside arena.
 local function OpponentCount()
+    if IS_FOREVER then return 0 end
     if not (C_PvP.IsMatchConsideredArena() and (C_PvP.IsMatchActive() or C_PvP.IsMatchComplete())) then
         return 0
     end
@@ -386,7 +391,7 @@ local function UpdateDecor(i)
     local s = db.profile.arena
     local owner = frames["arena" .. i]
     local preview = InPreview()
-    local live = preview or i <= OpponentCount()
+    local live = not IS_FOREVER and (preview or i <= OpponentCount())
     local d = decor[i]
     if not d then
         if not live then return end
@@ -552,7 +557,7 @@ end
 
 -- The game has no trinket to show outside arena, so the preview draws its own.
 local function UpdatePreviewTrinkets()
-    local show = InPreview() and db.profile.arena.showTrinket ~= false
+    local show = not IS_FOREVER and InPreview() and db.profile.arena.showTrinket ~= false
     for i = 1, COUNT do
         local owner = frames["arena" .. i]
         local icon = previewTrinkets[i]
@@ -657,7 +662,7 @@ local function UpdatePreviewCC()
         end
 
         local dr = previewDR[i]
-        show = InPreview() and s.showDR == true
+        show = not IS_FOREVER and InPreview() and s.showDR == true
         if not dr and show then
             dr = CreateFrame("Frame", nil, owner)
             for n = 1, #PREVIEW_DR do

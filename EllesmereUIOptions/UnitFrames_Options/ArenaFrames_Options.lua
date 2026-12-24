@@ -177,6 +177,23 @@ function ns.UFO_BuildArenaSection(parent, y)
     local spotOrder = { "topleft", "top", "topright", "left", "center", "right",
         "bottomleft", "bottom", "bottomright" }
 
+    local function CCToggle()
+        return { type="toggle", text="Show CC Icon",
+            tooltip="A large icon for the crowd control on the opponent.",
+            getValue=function() return arena.showCC == true end,
+            setValue=function(v) arena.showCC = v and true or false; Apply() end }
+    end
+    local function CCCog(rgn)
+        EllesmereUI.BuildInlineCog(rgn, { title = "CC Icon", rows = {
+            Pick("Anchor", "ccAnchor", sides, sideOrder),
+            Slider("Size", "ccSize", 16, 64),
+            Slider("Offset X", "ccX", -200, 200),
+            Slider("Offset Y", "ccY", -100, 100),
+        } })
+    end
+    -- WoW Forever: no specs, and no trinket or DR data from the game.
+    local forever = EllesmereUI.IS_FOREVER == true
+
     _, h = W:SectionHeader(parent, "ARENA FRAMES", y);  y = y - h
     row, h = W:DualRow(parent, y,
         { type="toggle", text="Enable Arena Frames", undoReload=true,
@@ -208,68 +225,72 @@ function ns.UFO_BuildArenaSection(parent, y)
         { type="slider", text="Arena Spacing", min=30, max=200, step=1,
           getValue=function() return arena.stackSpacing end,
           setValue=function(v) arena.stackSpacing = v; Apply() end },
-        { type="toggle", text="Show PvP Trinket",
+        forever and CCToggle() or { type="toggle", text="Show PvP Trinket",
           getValue=function() return arena.showTrinket ~= false end,
           setValue=function(v) arena.showTrinket = v and true or false; Apply() end }
     );  y = y - h
-    EllesmereUI.BuildInlineCog(row._rightRegion, {
-        title = "PvP Trinket",
-        rows = {
-            { type = "dropdown", label = "Trinket Anchor",
-              values = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" },
-              order = { "left", "right", "top", "bottom", "center" },
-              get = function() return arena.trinketAnchor end,
-              set = function(v) arena.trinketAnchor = v; Apply() end },
-            { type = "slider", label = "Size", min = 16, max = 64, step = 1,
-              get = function() return arena.trinketSize end,
-              set = function(v) arena.trinketSize = v; Apply() end },
-            { type = "slider", label = "Offset X", min = -100, max = 100, step = 1,
-              get = function() return arena.trinketX end,
-              set = function(v) arena.trinketX = v; Apply() end },
-            { type = "slider", label = "Offset Y", min = -100, max = 100, step = 1,
-              get = function() return arena.trinketY end,
-              set = function(v) arena.trinketY = v; Apply() end },
-            { type = "toggle", label = "Border",
-              tooltip = "Crop, zoom, border and corners follow the debuffs.",
-              get = function() return arena.trinketBorder ~= false end,
-              set = function(v) arena.trinketBorder = v and true or false; Apply() end },
-        },
-    })
-    row, h = W:DualRow(parent, y,
-        { type="toggle", text="Show Spec Icon",
-          getValue=function() return arena.showSpec ~= false end,
-          setValue=function(v) arena.showSpec = v and true or false; Apply() end },
-        { type="toggle", text="Show Role Icon",
-          getValue=function() return arena.showRole ~= false end,
-          setValue=function(v) arena.showRole = v and true or false; Apply() end }
-    );  y = y - h
-    EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Icon", rows = {
-        Pick("Spec Anchor", "specAnchor", sides, sideOrder),
-        Slider("Size", "specSize", 16, 64),
-        Slider("Offset X", "specX", -100, 100),
-        Slider("Offset Y", "specY", -100, 100),
-    } })
-    EllesmereUI.BuildInlineCog(row._rightRegion, { title = "Role Icon", rows = {
-        Pick("Icon Style", "roleStyle",
-            { modern = "Modern", blizzLight = "Modern Light", pixels = "Pixels",
-              modernCircle = "Modern Circle", styled = "Styled", classicCircle = "Classic Circle",
-              classic = "Classic", blizzDefault = "Blizz Default" },
-            { "modern", "blizzLight", "pixels", "modernCircle", "styled", "classicCircle",
-              "classic", "blizzDefault" }),
-        { type = "toggle", label = "Show on Healers",
-          get = function() return arena.roleShowHealer ~= false end,
-          set = function(v) arena.roleShowHealer = v and true or false; Apply() end },
-        { type = "toggle", label = "Show on Tanks",
-          get = function() return arena.roleShowTank ~= false end,
-          set = function(v) arena.roleShowTank = v and true or false; Apply() end },
-        { type = "toggle", label = "Show on DPS",
-          get = function() return arena.roleShowDPS ~= false end,
-          set = function(v) arena.roleShowDPS = v and true or false; Apply() end },
-        Pick("Position", "roleAnchor", spots, spotOrder),
-        Slider("Size", "roleSize", 8, 48),
-        Slider("Offset X", "roleX", -100, 100),
-        Slider("Offset Y", "roleY", -100, 100),
-    } })
+    if forever then
+        CCCog(row._rightRegion)
+    else
+        EllesmereUI.BuildInlineCog(row._rightRegion, {
+            title = "PvP Trinket",
+            rows = {
+                { type = "dropdown", label = "Trinket Anchor",
+                  values = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" },
+                  order = { "left", "right", "top", "bottom", "center" },
+                  get = function() return arena.trinketAnchor end,
+                  set = function(v) arena.trinketAnchor = v; Apply() end },
+                { type = "slider", label = "Size", min = 16, max = 64, step = 1,
+                  get = function() return arena.trinketSize end,
+                  set = function(v) arena.trinketSize = v; Apply() end },
+                { type = "slider", label = "Offset X", min = -100, max = 100, step = 1,
+                  get = function() return arena.trinketX end,
+                  set = function(v) arena.trinketX = v; Apply() end },
+                { type = "slider", label = "Offset Y", min = -100, max = 100, step = 1,
+                  get = function() return arena.trinketY end,
+                  set = function(v) arena.trinketY = v; Apply() end },
+                { type = "toggle", label = "Border",
+                  tooltip = "Crop, zoom, border and corners follow the debuffs.",
+                  get = function() return arena.trinketBorder ~= false end,
+                  set = function(v) arena.trinketBorder = v and true or false; Apply() end },
+            },
+        })
+        row, h = W:DualRow(parent, y,
+            { type="toggle", text="Show Spec Icon",
+              getValue=function() return arena.showSpec ~= false end,
+              setValue=function(v) arena.showSpec = v and true or false; Apply() end },
+            { type="toggle", text="Show Role Icon",
+              getValue=function() return arena.showRole ~= false end,
+              setValue=function(v) arena.showRole = v and true or false; Apply() end }
+        );  y = y - h
+        EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Icon", rows = {
+            Pick("Spec Anchor", "specAnchor", sides, sideOrder),
+            Slider("Size", "specSize", 16, 64),
+            Slider("Offset X", "specX", -100, 100),
+            Slider("Offset Y", "specY", -100, 100),
+        } })
+        EllesmereUI.BuildInlineCog(row._rightRegion, { title = "Role Icon", rows = {
+            Pick("Icon Style", "roleStyle",
+                { modern = "Modern", blizzLight = "Modern Light", pixels = "Pixels",
+                  modernCircle = "Modern Circle", styled = "Styled", classicCircle = "Classic Circle",
+                  classic = "Classic", blizzDefault = "Blizz Default" },
+                { "modern", "blizzLight", "pixels", "modernCircle", "styled", "classicCircle",
+                  "classic", "blizzDefault" }),
+            { type = "toggle", label = "Show on Healers",
+              get = function() return arena.roleShowHealer ~= false end,
+              set = function(v) arena.roleShowHealer = v and true or false; Apply() end },
+            { type = "toggle", label = "Show on Tanks",
+              get = function() return arena.roleShowTank ~= false end,
+              set = function(v) arena.roleShowTank = v and true or false; Apply() end },
+            { type = "toggle", label = "Show on DPS",
+              get = function() return arena.roleShowDPS ~= false end,
+              set = function(v) arena.roleShowDPS = v and true or false; Apply() end },
+            Pick("Position", "roleAnchor", spots, spotOrder),
+            Slider("Size", "roleSize", 8, 48),
+            Slider("Offset X", "roleX", -100, 100),
+            Slider("Offset Y", "roleY", -100, 100),
+        } })
+    end
     local function AurasChanged()
         ReloadAndUpdate()
         if ns.RefreshBossPreviewDebuffs then ns.RefreshBossPreviewDebuffs() end
@@ -307,16 +328,15 @@ function ns.UFO_BuildArenaSection(parent, y)
         end
     end
     EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Arena Buffs", rows = rows })
+    if forever then return y end
+
     row, h = W:DualRow(parent, y,
         { type="dropdown", text="Spec Text",
           values={ none="None", spec="Spec", class="Class", specclass="Spec and Class" },
           order={ "none", "spec", "class", "specclass" },
           getValue=function() return arena.specText end,
           setValue=function(v) arena.specText = v; Apply() end },
-        { type="toggle", text="Show CC Icon",
-          tooltip="A large icon for the crowd control on the opponent.",
-          getValue=function() return arena.showCC == true end,
-          setValue=function(v) arena.showCC = v and true or false; Apply() end }
+        CCToggle()
     );  y = y - h
     EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Text", rows = {
         Pick("Position", "specTextAnchor", spots, spotOrder),
@@ -327,12 +347,7 @@ function ns.UFO_BuildArenaSection(parent, y)
           get = function() return arena.hideName == true end,
           set = function(v) arena.hideName = v and true or false; Apply() end },
     } })
-    EllesmereUI.BuildInlineCog(row._rightRegion, { title = "CC Icon", rows = {
-        Pick("Anchor", "ccAnchor", sides, sideOrder),
-        Slider("Size", "ccSize", 16, 64),
-        Slider("Offset X", "ccX", -200, 200),
-        Slider("Offset Y", "ccY", -100, 100),
-    } })
+    CCCog(row._rightRegion)
     row, h = W:DualRow(parent, y,
         { type="toggle", text="Show DR Tracker",
           tooltip="The game's diminishing returns icons. Turning this on also turns on the game's setting for them on enemies.",

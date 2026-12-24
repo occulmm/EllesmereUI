@@ -3457,9 +3457,7 @@ initFrame:SetScript("OnEvent", function(self)
     EllesmereUI:RegisterModule("EllesmereUIUnitFrames", {
         title       = "Unit Frames",
         description = "Configure unit frame appearance and behavior.",
-        -- (WoW Forever has no arenas.)
-        pages       = EllesmereUI.IS_FOREVER and { PAGE_DISPLAY, PAGE_BOSS, PAGE_MINI, PAGE_AURA_BARS }
-            or { PAGE_DISPLAY, PAGE_BOSS, PAGE_ARENA, PAGE_MINI, PAGE_AURA_BARS },
+        pages       = { PAGE_DISPLAY, PAGE_BOSS, PAGE_ARENA, PAGE_MINI, PAGE_AURA_BARS },
         -- Player Aura Bars draws over the scroll frame: no inline search there.
         noSearchPages = { [PAGE_AURA_BARS] = true },
         searchTerms = ufSearchTerms,
