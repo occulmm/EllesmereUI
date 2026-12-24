@@ -39,7 +39,7 @@ local hiddenHolder
 -- Per Blizzard DR tray, like trinkets. ccIcons: our containers by slot.
 local trays = setmetatable({}, { __mode = "k" })
 local ccIcons, previewCC, previewDR = {}, {}, {}
--- Our border and corners on Blizzard's pooled DR icons.
+-- Our look on Blizzard's pooled DR icons, and the icon each one follows.
 local drLooks = setmetatable({}, { __mode = "k" })
 -- Per slot: spec/role on the unit frame, the preview trinket, the placeholder.
 local decor, previewTrinkets, placeholders = {}, {}, {}
@@ -387,11 +387,60 @@ local function Dress(d, host, i, preview, extra)
     end
 end
 
+-- Healer Power Bar Only: the health bar runs behind an attached power bar, so a
+-- hidden one leaves no gap. Run last in the frame's layout pass, which has just
+-- put the health bar back to its own height.
+function ns.UF_ArenaHealerPowerLayout(frame, s)
+    local power, health = frame.Power, frame.Health
+    local pos = ns.UF_PowerPos(s)
+    if ns.UF_Blizz() or (pos ~= "below" and pos ~= "above") then
+        if power._healerBacking then power._healerBacking:Hide() end
+        return
+    end
+    if not power._healerBacking then
+        -- The power bar's own background may be see-through.
+        local backing = power:CreateTexture(nil, "BACKGROUND", nil, -8)
+        backing:SetAllPoints(power)
+        backing:SetColorTexture(0, 0, 0, 1)
+        power._healerBacking = backing
+    end
+    power._healerBacking:Show()
+    local extra = power:GetHeight()
+    health:SetHeight(health:GetHeight() + extra)
+    power:ClearAllPoints()
+    if pos == "above" then
+        local point, rel, relPoint, x, y = health:GetPointByName("TOPLEFT")
+        health:SetPoint(point, rel, relPoint, x, y + extra)
+        power:SetPoint("TOPLEFT", health, "TOPLEFT")
+        power:SetPoint("TOPRIGHT", health, "TOPRIGHT")
+    else
+        power:SetPoint("BOTTOMLEFT", health, "BOTTOMLEFT")
+        power:SetPoint("BOTTOMRIGHT", health, "BOTTOMRIGHT")
+    end
+end
+
+-- The role is secret in arena. With art given for healers only, the game says
+-- which opponents fall back to its own: everyone else.
+local HEALER_ART = { HEALER = ROLE_MEDIA .. "healer.png" }
+local function ShowHealerPower(region, i, preview)
+    local on = db.profile.arena.healerPowerOnly == true
+    if on and preview then
+        region:SetAlpha(ns.UF_ArenaPreview[i].role == "HEALER" and 1 or 0)
+    elseif on and i <= OpponentCount() then
+        local info = UnitFrameUtil.GetArenaOpponentSpecDisplayInfo(i, HEALER_ART)
+        region:SetAlphaFromBoolean(info.usesDefaultRoleIconTexture, 0, 1)
+    else
+        region:SetAlpha(1)
+    end
+end
+
 local function UpdateDecor(i)
     local s = db.profile.arena
     local owner = frames["arena" .. i]
     local preview = InPreview()
     local live = not IS_FOREVER and (preview or i <= OpponentCount())
+    ShowHealerPower(owner.Power, i, preview)
+    if owner.Power._healerBacking and not s.healerPowerOnly then owner.Power._healerBacking:Hide() end
     local d = decor[i]
     if not d then
         if not live then return end
@@ -433,12 +482,12 @@ local function NewPlaceholder(i)
     p:SetFrameLevel(owner:GetFrameLevel())
     p:SetAllPoints(owner)
     p:Hide()
-    local bg = p:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(owner.Health)
-    bg:SetColorTexture(0.05, 0.05, 0.05, 0.85)
+    p.bg = p:CreateTexture(nil, "BACKGROUND")
+    p.bg:SetAllPoints(owner.Health)
+    p.bg:SetColorTexture(0.05, 0.05, 0.05, 0.85)
     p.bar = p:CreateTexture(nil, "BORDER")
     p.bar:SetAllPoints(owner.Health)
-    p.power = p:CreateTexture(nil, "BORDER")
+    p.power = p:CreateTexture(nil, "BORDER", nil, 1)
     p.power:SetColorTexture(0.15, 0.15, 0.15, 0.9)
     p.portrait = p:CreateTexture(nil, "BORDER")
     p.border = CreateFrame("Frame", nil, p)
@@ -505,6 +554,17 @@ local function LayoutPlaceholder(p, owner)
     if source.borderGradientEnabled then
         ns.UF_ApplyBorderGradient(p.border, source, owner.unit or "boss1", p)
     end
+    -- Rounded like the frame it stands in for (the reload pass there).
+    local corners, pos = source.cornerMask, ns.UF_PowerPos(s)
+    local detached = pos == "detached_top" or pos == "detached_bottom"
+    if detached and s.cornerJoinPower then
+        local upper, lower = EllesmereUI.RoundedJoinCorners(corners)
+        corners = pos == "detached_bottom" and upper or lower
+    end
+    EllesmereUI.RoundCorners(p, ns.UF_Blizz() and 0 or source.cornerRadius or 0, {
+        roots = {}, border = p.border, style = texture, corners = corners,
+        textures = { p.bg, p.bar, not detached and p.power or nil },
+    })
 end
 
 local function UpdatePlaceholder(i)
@@ -518,6 +578,7 @@ local function UpdatePlaceholder(i)
     local waiting = C_PvP.GetActiveMatchState() ~= Enum.PvPMatchState.Engaged
     p:SetAlpha(waiting and 1 or 0.55)
     LayoutPlaceholder(p, owner)
+    ShowHealerPower(p.power, i)
 
     -- Without a spec text, the spec stands where the player's name will be.
     local nameSource = s.specText == "none" and s.hideName ~= true and NameText(owner) or nil
@@ -611,18 +672,42 @@ local function UpdateCC()
     AK.RestyleSoon(CC_STYLE)
 end
 
--- The DR icons take the other icons' look; run after the tray adds or moves one.
-local function StyleDR(tray)
+-- Side by side or stacked, the first icon nearest the frame.
+local function AnchorDR(item, tray, prev)
+    local s = db.profile.arena
+    item:ClearAllPoints()
+    if s.drStacked then
+        local near, far, gap = "TOP", "BOTTOM", -2
+        if s.drAnchor == "top" then near, far, gap = far, near, 2 end
+        if prev then item:SetPoint(near, prev, far, 0, gap) else item:SetPoint(near, tray, near) end
+    else
+        local near, far, gap = "LEFT", "RIGHT", 2
+        if s.drAnchor == "left" then near, far, gap = far, near, -2 end
+        if prev then item:SetPoint(near, prev, far, gap, 0) else item:SetPoint(near, tray, near) end
+    end
+end
+
+-- The DR icons take the other icons' look. The tray's own lists are keyed by
+-- secret categories, so the icons are found as its children. linedUp: the game
+-- just anchored them, each one's LEFT point to the icon before it.
+local function StyleDR(tray, linedUp)
     local s = db.profile.arena
     if s.showDR ~= true then return end
-    for _, item in pairs(tray.activeItemForCategory) do
-        local look = drLooks[item]
-        if not look then
-            look = NewLook(item)
-            drLooks[item] = look
+    for _, item in ipairs({ tray:GetChildren() }) do
+        if item.ImmunityIndicator and item:IsShown() then
+            local look = drLooks[item]
+            if not look then
+                look = NewLook(item)
+                drLooks[item] = look
+            end
+            if linedUp then
+                local _, prev = item:GetPointByName("LEFT")
+                look.prev = prev ~= tray and prev or nil
+            end
+            StyleIcon(item, item.Icon, item.Cooldown, look, s.drSize, true)
+            item.ImmunityIndicator:SetFrameLevel(look.border:GetFrameLevel() + 1)
+            AnchorDR(item, tray, look.prev)
         end
-        StyleIcon(item, item.Icon, item.Cooldown, look, s.drSize, true)
-        item.ImmunityIndicator:SetFrameLevel(look.border:GetFrameLevel() + 1)
     end
 end
 
@@ -673,16 +758,17 @@ local function UpdatePreviewCC()
         end
         if dr then
             dr:SetFrameLevel(owner:GetFrameLevel() + 25)
-            local width, height = 0, 0
-            for n = 1, #PREVIEW_DR do
-                local icon = dr[n]
-                StyleIcon(icon, icon.tex, nil, icon.look, s.drSize, true)
-                icon:ClearAllPoints()
-                icon:SetPoint("LEFT", dr, "LEFT", width, 0)
-                width = width + s.drSize + 2
-                height = icon:GetHeight()
+            local count = #PREVIEW_DR
+            for n = 1, count do
+                StyleIcon(dr[n], dr[n].tex, nil, dr[n].look, s.drSize, true)
+                AnchorDR(dr[n], dr, dr[n - 1])
             end
-            dr:SetSize(width - 2, height)
+            local height = dr[1]:GetHeight()
+            if s.drStacked then
+                dr:SetSize(s.drSize, (height + 2) * count - 2)
+            else
+                dr:SetSize((s.drSize + 2) * count - 2, height)
+            end
             AnchorIcon(dr, owner, s.drAnchor, s.drX, s.drY)
             dr:SetShown(show)
         end
@@ -732,7 +818,7 @@ local function AdoptBlizzard()
         if tray and not trays[tray] then
             trays[tray] = { owner = frames["arena" .. i] }
             hooksecurefunc(tray, "SetPoint", PlaceDR)
-            hooksecurefunc(tray, "UpdateTrayItemAnchoring", StyleDR)
+            hooksecurefunc(tray, "UpdateTrayItemAnchoring", function(t) StyleDR(t, true) end)
         end
         if tray and db.profile.arena.showDR then PlaceDR(tray) end
     end

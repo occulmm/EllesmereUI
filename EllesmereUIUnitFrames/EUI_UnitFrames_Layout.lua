@@ -812,6 +812,7 @@ local function UpdateBordersForScale(frame, unit)
             ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
                 or (unit == "targettarget" and GetMiniDonorSettings(unit) or nil))
     end
+    if settings.healerPowerOnly then ns.UF_ArenaHealerPowerLayout(frame, settings) end
 end
 
 -- All sizing is width/height based; positioning is owned by Unlock Mode.

@@ -357,11 +357,17 @@ function ns.UFO_BuildArenaSection(parent, y)
               if v then C_CVar.SetCVar("spellDiminishPVPEnemiesEnabled", "1") end
               Apply()
           end },
-        EllesmereUI.BlankRowCfg()
+        { type="toggle", text="Healer Power Bar Only",
+          tooltip="Shows the power bar on healers only. The health bar takes its place on everyone else.",
+          getValue=function() return arena.healerPowerOnly == true end,
+          setValue=function(v) arena.healerPowerOnly = v and true or false; ReloadAndUpdate(); Apply() end }
     );  y = y - h
     EllesmereUI.BuildInlineCog(row._leftRegion, { title = "DR Tracker", rows = {
         Pick("Anchor", "drAnchor", { left = "Left", right = "Right", top = "Top", bottom = "Bottom" },
             { "left", "right", "top", "bottom" }),
+        { type = "toggle", label = "Stack Vertically",
+          get = function() return arena.drStacked == true end,
+          set = function(v) arena.drStacked = v and true or false; Apply() end },
         Slider("Size", "drSize", 14, 48),
         Slider("Offset X", "drX", -200, 200),
         Slider("Offset Y", "drY", -100, 100),
