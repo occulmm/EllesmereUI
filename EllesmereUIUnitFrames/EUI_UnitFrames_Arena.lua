@@ -2,7 +2,8 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 -------------------------------------------------------------------------------
 --  EUI_UnitFrames_Arena.lua
 --
---  Arena enemy frames (arena1-3), opt-in (db.profile.arena.enabled). They are
+--  Arena enemy frames (arena1-5), opt-in (db.profile.arena.enabled). In
+--  battlegrounds the game gives these units to the flag carriers. They are
 --  boss frames on other units: same styling, listed in ns.frames so reloads
 --  cover them. Their settings table mirrors the boss frames' section by
 --  section, or keeps its own values for a section out of sync. Position,
@@ -30,7 +31,8 @@ local frames = I.frames
 local db
 I.dbSetters[#I.dbSetters + 1] = function(v) db = v end
 
-local COUNT = 3
+-- Arenas hold 3 opponents, battlegrounds up to 5 carriers.
+local COUNT = 5
 local IS_FOREVER = EllesmereUI.IS_FOREVER == true
 local spawned = false
 -- Per Blizzard trinket frame: our anchor state (never written onto the frame).
@@ -170,8 +172,9 @@ function ns.UF_ArenaPreviewColor(i)
     return c.r, c.g, c.b
 end
 
-local function InPreview()
-    return ns._bossPreviewActive and ns._previewKind == "arena"
+-- The preview fills the slots that have a made-up opponent.
+local function InPreview(i)
+    return ns._bossPreviewActive and ns._previewKind == "arena" and i <= #ns.UF_ArenaPreview
 end
 
 -- The number of opponents whose spec the game knows, 0 outside arena.
@@ -437,7 +440,7 @@ end
 local function UpdateDecor(i)
     local s = db.profile.arena
     local owner = frames["arena" .. i]
-    local preview = InPreview()
+    local preview = InPreview(i)
     local live = not IS_FOREVER and (preview or i <= OpponentCount())
     ShowHealerPower(owner.Power, i, preview)
     if owner.Power._healerBacking and not s.healerPowerOnly then owner.Power._healerBacking:Hide() end
@@ -618,8 +621,8 @@ end
 
 -- The game has no trinket to show outside arena, so the preview draws its own.
 local function UpdatePreviewTrinkets()
-    local show = not IS_FOREVER and InPreview() and db.profile.arena.showTrinket ~= false
     for i = 1, COUNT do
+        local show = not IS_FOREVER and InPreview(i) and db.profile.arena.showTrinket ~= false
         local owner = frames["arena" .. i]
         local icon = previewTrinkets[i]
         if not icon and show then
@@ -733,7 +736,7 @@ local function UpdatePreviewCC()
     for i = 1, COUNT do
         local owner = frames["arena" .. i]
         local cc = previewCC[i]
-        local show = InPreview() and s.showCC == true
+        local show = InPreview(i) and s.showCC == true
         if not cc and show then
             cc = NewIcon(owner)
             cc.tex:SetTexture(PREVIEW_CC)
@@ -747,7 +750,7 @@ local function UpdatePreviewCC()
         end
 
         local dr = previewDR[i]
-        show = not IS_FOREVER and InPreview() and s.showDR == true
+        show = not IS_FOREVER and InPreview(i) and s.showDR == true
         if not dr and show then
             dr = CreateFrame("Frame", nil, owner)
             for n = 1, #PREVIEW_DR do
@@ -780,14 +783,13 @@ end
 -------------------------------------------------------------------------------
 -- Hidden by parent only: its events must stay, they feed the trinkets. The
 -- game parents it back when it lays its frames out, hence the hook below.
-local function KeepHidden()
-    local blizz = CompactArenaFrame
-    if blizz:GetParent() == hiddenHolder then return end
+local function KeepHidden(frame)
+    if frame:GetParent() == hiddenHolder then return end
     if InCombatLockdown() then
-        ns.CombatQueue.Defer("ArenaFramesHide", KeepHidden)
+        ns.CombatQueue.Defer("ArenaFramesHide" .. frame:GetName(), function() KeepHidden(frame) end)
         return
     end
-    blizz:SetParent(hiddenHolder)
+    frame:SetParent(hiddenHolder)
 end
 
 local blizzHooked
@@ -803,7 +805,7 @@ local function AdoptBlizzard()
         blizzHooked = true
         hooksecurefunc(blizz, "SetParent", KeepHidden)
     end
-    KeepHidden()
+    KeepHidden(blizz)
     for i = 1, COUNT do
         local icon = members[i] and members[i].CcRemoverFrame
         if icon and not trinkets[icon] then
@@ -878,6 +880,13 @@ function ns.UF_SpawnArenaFrames(setupMenu)
         hooksecurefunc("CompactArenaFrame_Generate", function()
             C_Timer.After(0, AdoptBlizzard)
         end)
+    end
+
+    -- The game's flag carrier frames in battlegrounds.
+    local carriers = ArenaEnemyFramesContainer
+    if carriers then
+        hooksecurefunc(carriers, "SetParent", KeepHidden)
+        KeepHidden(carriers)
     end
 
     local watcher = CreateFrame("Frame")

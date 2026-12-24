@@ -2045,21 +2045,28 @@ function PurgeGlow.Spec(s)
 end
 ns.UF_PurgeGlowSpec = PurgeGlow.Spec
 
--- Arena: the purgeable buffs' border takes the glow's color. "By type" uses
--- the Raid Frames Dispel Colors (the border per type, the glow their Magic).
+-- Arena: the purgeable buffs' border takes the glow's color, darkened under
+-- Pixel Glow, whose lines run on the border. "By type" uses the Raid Frames
+-- Dispel Colors (the border per type, the glow their Magic).
 function PurgeGlow.ArenaColor(s, style, sp)
+    local look = EllesmereUI.Glows.STYLES[sp.style]
+    local pixel = look and look.procedural
     if s.buffPurgeGlowColorMode == "bytype" then
         local raid = EllesmereUI._ModuleNS.EllesmereUIRaidFrames
         local profile = raid and raid.db and raid.db.profile
         local c = profile and profile.dispelColorMagic or { r = 0.354, g = 0.396, b = 0.74 }
         sp.r, sp.g, sp.b = c.r, c.g, c.b
-        style.dispelColorMap, style.dispelColorFP = PlayerDispelPalette(profile)
-        style.dispelBorder, style.dispelHelpful = true, true
+        if not pixel then
+            style.dispelColorMap, style.dispelColorFP = PlayerDispelPalette(profile)
+            style.dispelBorder, style.dispelHelpful = true, true
+        end
     end
     local border = style.border
     if border then
         local gold = EllesmereUI.Glows.DEFAULT_COLOR
-        border[1], border[2], border[3], border[4] = sp.r or gold.r, sp.g or gold.g, sp.b or gold.b, 1
+        local k = pixel and 0.3 or 1
+        border[1], border[2], border[3], border[4] =
+            (sp.r or gold.r) * k, (sp.g or gold.g) * k, (sp.b or gold.b) * k, 1
     end
 end
 
@@ -2714,8 +2721,13 @@ function PurgeGlow.Check(unit, noParse)
     if not noParse then entry.buffs:UpdateAllAuras() end
 end
 
--- Held by the unit's reload: set while the glow is on for target / focus.
+-- Held by the unit's reload: set while the glow is on for target / focus, and
+-- for arena units (a battleground gives them to both teams' flag carriers).
 function PurgeGlow.SetWatch(unit, on)
+    if unit:match("^arena%d$") then
+        PurgeGlow.watch[unit] = on and true or nil
+        return
+    end
     if unit ~= "target" and unit ~= "focus" then return end
     if on then on = true else on = nil end
     if PurgeGlow.watch[unit] == on then return end
@@ -4094,7 +4106,10 @@ end
 -- the secure boundary); contextual pings on our frames are legal again.
 
 -- The arena frames re-parse when an opponent slot fills or changes.
-ns.UF_RefreshAuraUnit = RefreshUnit
+function ns.UF_RefreshAuraUnit(unit)
+    PurgeGlow.Check(unit, true)
+    RefreshUnit(unit)
+end
 
 -- The arena CC icon (EUI_UnitFrames_Arena.lua): the debuffs' look at its own
 -- size, always with its countdown.

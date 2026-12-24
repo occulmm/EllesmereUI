@@ -1842,7 +1842,7 @@ ReloadFramesBody = function()
     --  for player, target, focus, and boss frames.  Uses oUF's EnableElement /
     --  DisableElement so the RAID_TARGET_UPDATE event is properly toggled.
     ---------------------------------------------------------------------------
-    local RAID_MARKER_UNITS = { "player", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3" }
+    local RAID_MARKER_UNITS = { "player", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3", "arena4", "arena5" }
     for _, rmUnit in ipairs(RAID_MARKER_UNITS) do
         local rmFrame = frames[rmUnit]
         local icon = rmFrame and rmFrame._raidMarkerIcon
