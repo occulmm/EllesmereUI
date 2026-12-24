@@ -110,7 +110,7 @@ local DEF_HEAL_ABSORB_BAR_COLOR = { r = 200/255, g = 29/255, b = 29/255 }
 local GATE_ZONE_TEXT = { left = "LeftText", right = "RightText", center = "CenterText", extra = "ExtraText" }
 -- Unit token -> boss frame unit; each token is matched once.
 local IS_BOSS_UNIT = setmetatable({}, { __index = function(t, unit)
-    local isBoss = unit:match("^boss") ~= nil
+    local isBoss = ns.UF_IsBossUnit(unit)
     t[unit] = isBoss
     return isBoss
 end })
@@ -922,7 +922,7 @@ function ns.UF_AbsorbGlowApply(frame, unit)
     local ab = hpe and hpe.damageAbsorb
     if not (ab and ab._forward) then return end
     local s
-    if unit and unit:match("^boss") then
+    if ns.UF_IsBossUnit(unit) then
         if not (db.profile.boss and db.profile.boss.showAbsorbs == false) then s = db.profile.target end
     else
         s = GetSettingsForUnit(unit)

@@ -200,7 +200,7 @@ end
 local function HoverKey(frame)
     local base = frame._euiBaseUnit
     if not base then return nil end
-    return base:match("^boss%d$") and "boss" or base
+    return ns.UF_IsBossUnit(base) and "boss" or base
 end
 
 -- The frame whose visibility settings a hover on frame drives, and its key, or

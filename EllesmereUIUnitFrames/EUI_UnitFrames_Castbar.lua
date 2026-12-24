@@ -794,7 +794,7 @@ local function ComputeCastBarTint(readyTint, baseTint)
     return baseTint.r, baseTint.g, baseTint.b
 end
 local function IsKickCastbarUnit(unit)
-    return unit == "target" or unit == "focus" or (unit and unit:match("^boss") ~= nil)
+    return unit == "target" or unit == "focus" or ns.UF_IsBossUnit(unit)
 end
 local function GetCastbarKickTickEnabled(settings)
     if not settings then return true end
@@ -1704,7 +1704,7 @@ local function SetupShowOnCastBar(frame, unit)
             -- Boss: re-assert the configured width (castbarWidth>0=custom, 0=match
             -- frame width) at cast start, so a live cast always shows the right width
             -- even if no settings pass ran since the frame was resized.
-            if unit and unit:match("^boss") then
+            if ns.UF_IsBossUnit(unit) then
                 local s = db and db.profile and GetSettingsForUnit(unit)
                 local cw = (s and s.castbarWidth) or 0
                 if cw > 0 and cw < 30 then cw = 30 end

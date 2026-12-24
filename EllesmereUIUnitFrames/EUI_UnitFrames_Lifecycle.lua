@@ -289,9 +289,10 @@ do
     end
 
     local function Tick()
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
-            if f and f:IsVisible() then TickOne(f, "boss" .. i) end
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
+            if f and f:IsVisible() then TickOne(f, unit) end
         end
     end
 
@@ -307,12 +308,12 @@ do
 
     local hooked = false
     local function InstallHooks()
-        if hooked or not frames["boss1"] then return end
+        if hooked or not (frames["boss1"] or frames["arena1"]) then return end
         hooked = true
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
             if f then
-                local unit = "boss" .. i
                 if f:IsVisible() then visCount = visCount + 1 end
                 f:HookScript("OnShow", function(self)
                     visCount = visCount + 1

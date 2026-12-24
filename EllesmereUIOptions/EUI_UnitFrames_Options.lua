@@ -3259,12 +3259,17 @@ initFrame:SetScript("OnEvent", function(self)
         -------------------------------------------------------------------
         y = -ns.UFO_BuildBossOptions(W, parent, y)
 
-        -- Arena frames share this page.
+        -- Arena frames share this page: they wear every setting above, and only
+        -- what is special to arena is set here.
         do
             local arena = ns.db.profile.arena
+            local function Apply()
+                if ns.UF_ApplyArenaSettings then ns.UF_ApplyArenaSettings() end
+            end
             local _, h = W:SectionHeader(parent, "ARENA FRAMES", y);  y = y - h
             _, h = W:DualRow(parent, y,
                 { type="toggle", text="Enable Arena Frames", undoReload=true,
+                  tooltip="Arena enemy frames that use the Boss Frames settings. Move them in Unlock Mode.",
                   getValue=function() return arena.enabled == true end,
                   setValue=function(v)
                       arena.enabled = v and true or false
@@ -3276,18 +3281,180 @@ initFrame:SetScript("OnEvent", function(self)
                           reload      = true,
                       })
                   end },
-                { type="slider", text="Spacing", min=30, max=150, step=1,
+                { type="toggle", text="Preview Arena Frames", noUndo=true,
+                  disabled=function() return not (ns.frames and ns.frames.arena1) end,
+                  disabledTooltip="Enable Arena Frames",
+                  tooltip="Shows the arena frames with example data while this window is open.",
+                  getValue=function() return ns._bossPreviewActive and ns._previewKind == "arena" or false end,
+                  setValue=function(v)
+                      if ns.SetBossPreview then ns.SetBossPreview(v, "arena") end
+                  end }
+            );  y = y - h
+            local row
+            row, h = W:DualRow(parent, y,
+                { type="slider", text="Arena Spacing", min=30, max=200, step=1,
                   getValue=function() return arena.stackSpacing end,
-                  setValue=function(v) arena.stackSpacing = v; ns.UF_PositionArenaFrames() end }
+                  setValue=function(v) arena.stackSpacing = v; Apply() end },
+                { type="toggle", text="Show PvP Trinket",
+                  getValue=function() return arena.showTrinket ~= false end,
+                  setValue=function(v) arena.showTrinket = v and true or false; Apply() end }
             );  y = y - h
-            _, h = W:DualRow(parent, y,
-                { type="slider", text="Position X", min=-1000, max=1000, step=1,
-                  getValue=function() return arena.posX end,
-                  setValue=function(v) arena.posX = v; ns.UF_PositionArenaFrames() end },
-                { type="slider", text="Position Y", min=-600, max=600, step=1,
-                  getValue=function() return arena.posY end,
-                  setValue=function(v) arena.posY = v; ns.UF_PositionArenaFrames() end }
+            EllesmereUI.BuildInlineCog(row._rightRegion, {
+                title = "PvP Trinket",
+                rows = {
+                    { type = "dropdown", label = "Trinket Anchor",
+                      values = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" },
+                      order = { "left", "right", "top", "bottom", "center" },
+                      get = function() return arena.trinketAnchor end,
+                      set = function(v) arena.trinketAnchor = v; Apply() end },
+                    { type = "slider", label = "Size", min = 16, max = 64, step = 1,
+                      get = function() return arena.trinketSize end,
+                      set = function(v) arena.trinketSize = v; Apply() end },
+                    { type = "slider", label = "Offset X", min = -100, max = 100, step = 1,
+                      get = function() return arena.trinketX end,
+                      set = function(v) arena.trinketX = v; Apply() end },
+                    { type = "slider", label = "Offset Y", min = -100, max = 100, step = 1,
+                      get = function() return arena.trinketY end,
+                      set = function(v) arena.trinketY = v; Apply() end },
+                    { type = "toggle", label = "Border",
+                      tooltip = "Crop, zoom, border and corners follow the Boss Frames debuffs.",
+                      get = function() return arena.trinketBorder ~= false end,
+                      set = function(v) arena.trinketBorder = v and true or false; Apply() end },
+                },
+            })
+            row, h = W:DualRow(parent, y,
+                { type="toggle", text="Show Spec Icon",
+                  getValue=function() return arena.showSpec ~= false end,
+                  setValue=function(v) arena.showSpec = v and true or false; Apply() end },
+                { type="toggle", text="Show Role Icon",
+                  getValue=function() return arena.showRole ~= false end,
+                  setValue=function(v) arena.showRole = v and true or false; Apply() end }
             );  y = y - h
+            local function Slider(label, key, min, max)
+                return { type = "slider", label = label, min = min, max = max, step = 1,
+                    get = function() return arena[key] end,
+                    set = function(v) arena[key] = v; Apply() end }
+            end
+            local function Pick(label, key, values, order)
+                return { type = "dropdown", label = label, values = values, order = order,
+                    get = function() return arena[key] end,
+                    set = function(v) arena[key] = v; Apply() end }
+            end
+            local sides = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" }
+            local sideOrder = { "left", "right", "top", "bottom", "center" }
+            local spots = { topleft = "Top Left", top = "Top", topright = "Top Right", left = "Left",
+                center = "Center", right = "Right", bottomleft = "Bottom Left", bottom = "Bottom",
+                bottomright = "Bottom Right" }
+            local spotOrder = { "topleft", "top", "topright", "left", "center", "right",
+                "bottomleft", "bottom", "bottomright" }
+            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Icon", rows = {
+                Pick("Spec Anchor", "specAnchor", sides, sideOrder),
+                Slider("Size", "specSize", 16, 64),
+                Slider("Offset X", "specX", -100, 100),
+                Slider("Offset Y", "specY", -100, 100),
+            } })
+            EllesmereUI.BuildInlineCog(row._rightRegion, { title = "Role Icon", rows = {
+                Pick("Icon Style", "roleStyle",
+                    { modern = "Modern", blizzLight = "Modern Light", pixels = "Pixels",
+                      modernCircle = "Modern Circle", styled = "Styled", classicCircle = "Classic Circle",
+                      classic = "Classic", blizzDefault = "Blizz Default" },
+                    { "modern", "blizzLight", "pixels", "modernCircle", "styled", "classicCircle",
+                      "classic", "blizzDefault" }),
+                { type = "toggle", label = "Show on Healers",
+                  get = function() return arena.roleShowHealer ~= false end,
+                  set = function(v) arena.roleShowHealer = v and true or false; Apply() end },
+                { type = "toggle", label = "Show on Tanks",
+                  get = function() return arena.roleShowTank ~= false end,
+                  set = function(v) arena.roleShowTank = v and true or false; Apply() end },
+                { type = "toggle", label = "Show on DPS",
+                  get = function() return arena.roleShowDPS ~= false end,
+                  set = function(v) arena.roleShowDPS = v and true or false; Apply() end },
+                Pick("Position", "roleAnchor", spots, spotOrder),
+                Slider("Size", "roleSize", 8, 48),
+                Slider("Offset X", "roleX", -100, 100),
+                Slider("Offset Y", "roleY", -100, 100),
+            } })
+            local function AurasChanged()
+                ReloadAndUpdate()
+                if ns.RefreshBossPreviewDebuffs then ns.RefreshBossPreviewDebuffs() end
+            end
+            row, h = W:DualRow(parent, y,
+                { type="slider", text="Arena Max Buffs", min=1, max=16, step=1,
+                  getValue=function() return arena.maxBuffs end,
+                  setValue=function(v) arena.maxBuffs = v; AurasChanged() end },
+                { type="slider", text="Arena Max Debuffs", min=1, max=16, step=1,
+                  getValue=function() return arena.maxDebuffs end,
+                  setValue=function(v) arena.maxDebuffs = v; AurasChanged() end }
+            );  y = y - h
+            -- Under Max Buffs: the purge glow and the dispel colors.
+            local rows = EllesmereUI.GlowOptions.PopupRows(
+                UF_PurgeGlowDesc(function() return arena end), "Purgeable Buff Glow")
+            rows[1].tooltip = "Marks the enemy buffs you can purge or spellsteal."
+            -- A fourth color: by dispel type. The color also borders the
+            -- purgeable buffs.
+            for _, r in ipairs(rows) do
+                if r.type == "multiswatch" then
+                    r.label = "Glow and Border Color"
+                    r.swatches[#r.swatches + 1] = {
+                        tooltip = "By Type: the Dispel Colors set under Raid Frames",
+                        refreshAlpha = function() return arena.buffPurgeGlowColorMode == "bytype" and 1 or 0.3 end,
+                        onClick = function()
+                            arena.buffPurgeGlowColorMode = "bytype"
+                            ReloadAndUpdate(); EllesmereUI:RefreshPage()
+                        end,
+                        getValue = function()
+                            local raid = EllesmereUI._ModuleNS.EllesmereUIRaidFrames
+                            local c = raid and raid.db and raid.db.profile.dispelColorMagic
+                            if c then return c.r, c.g, c.b, 1 end
+                            return 0.354, 0.396, 0.74, 1
+                        end }
+                end
+            end
+            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Arena Buffs", rows = rows })
+            row, h = W:DualRow(parent, y,
+                { type="dropdown", text="Spec Text",
+                  values={ none="None", spec="Spec", class="Class", specclass="Spec and Class" },
+                  order={ "none", "spec", "class", "specclass" },
+                  getValue=function() return arena.specText end,
+                  setValue=function(v) arena.specText = v; Apply() end },
+                { type="toggle", text="Show CC Icon",
+                  tooltip="A large icon for the crowd control on the opponent.",
+                  getValue=function() return arena.showCC == true end,
+                  setValue=function(v) arena.showCC = v and true or false; Apply() end }
+            );  y = y - h
+            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Text", rows = {
+                Pick("Position", "specTextAnchor", spots, spotOrder),
+                Slider("Size", "specTextSize", 8, 24),
+                Slider("Offset X", "specTextX", -100, 100),
+                Slider("Offset Y", "specTextY", -100, 100),
+                { type = "toggle", label = "Hide Name",
+                  get = function() return arena.hideName == true end,
+                  set = function(v) arena.hideName = v and true or false; Apply() end },
+            } })
+            EllesmereUI.BuildInlineCog(row._rightRegion, { title = "CC Icon", rows = {
+                Pick("Anchor", "ccAnchor", sides, sideOrder),
+                Slider("Size", "ccSize", 16, 64),
+                Slider("Offset X", "ccX", -200, 200),
+                Slider("Offset Y", "ccY", -100, 100),
+            } })
+            row, h = W:DualRow(parent, y,
+                { type="toggle", text="Show DR Tracker",
+                  tooltip="The game's diminishing returns icons. Turning this on also turns on the game's setting for them on enemies.",
+                  getValue=function() return arena.showDR == true end,
+                  setValue=function(v)
+                      arena.showDR = v and true or false
+                      if v then C_CVar.SetCVar("spellDiminishPVPEnemiesEnabled", "1") end
+                      Apply()
+                  end },
+                EllesmereUI.BlankRowCfg()
+            );  y = y - h
+            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "DR Tracker", rows = {
+                Pick("Anchor", "drAnchor", { left = "Left", right = "Right", top = "Top", bottom = "Bottom" },
+                    { "left", "right", "top", "bottom" }),
+                Slider("Size", "drSize", 14, 48),
+                Slider("Offset X", "drX", -200, 200),
+                Slider("Offset Y", "drY", -100, 100),
+            } })
         end
 
         -------------------------------------------------------------------

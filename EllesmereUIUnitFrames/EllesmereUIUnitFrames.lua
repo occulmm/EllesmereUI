@@ -1479,13 +1479,51 @@ local defaults = {
     }
 }
 
--- Arena frames start from the boss look. Off by default.
-defaults.profile.arena = CopyTable(defaults.profile.boss)
-defaults.profile.arena.enabled = false
-defaults.profile.arena.raidMarkerEnabled = false
-defaults.profile.arena.posX = 500
-defaults.profile.arena.posY = 100
-defaults.profile.arena.stackSpacing = 70
+-- Arena frames (off by default) wear the boss frames' settings; only what is
+-- special to arena lives here.
+defaults.profile.arena = {
+    enabled = false,
+    stackSpacing = 80,
+    showTrinket = true,
+    trinketAnchor = "right",
+    trinketSize = 34,
+    trinketX = 0,
+    trinketY = 0,
+    trinketBorder = true,
+    maxBuffs = 3,
+    maxDebuffs = 4,
+    showSpec = true,
+    showRole = true,
+    specAnchor = "left",
+    specSize = 34,
+    specX = 0,
+    specY = 0,
+    roleStyle = "modern",
+    roleAnchor = "topleft",
+    roleSize = 16,
+    roleX = 0,
+    roleY = 0,
+    specText = "none",
+    specTextAnchor = "center",
+    specTextSize = 12,
+    specTextX = 0,
+    specTextY = 0,
+    hideName = false,
+    roleShowTank = true,
+    roleShowHealer = true,
+    roleShowDPS = true,
+    showCC = false,
+    ccAnchor = "center",
+    ccSize = 34,
+    ccX = 0,
+    ccY = 0,
+    showDR = false,
+    drAnchor = "bottom",
+    drSize = 24,
+    drX = 0,
+    drY = 0,
+}
+defaults.profile.positions.arena = { point = "CENTER", relPoint = "CENTER", x = 500, y = 150 }
 local frames = {}
 local SpecHasClassPower  -- forward declaration; defined after CLASS_POWER_TYPES
 
@@ -1685,11 +1723,17 @@ ns.healthBarTextures = healthBarTextures
 ns.healthBarTextureOrder = healthBarTextureOrder
 ns.healthBarTextureNames = healthBarTextureNames
 
+-- Units drawn the boss frame way: boss1-5 and the arena enemies.
+ns.UF_BOSS_STYLE_UNITS = { "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3" }
+function ns.UF_IsBossUnit(unit)
+    return unit ~= nil and (unit:match("^boss%d$") or unit:match("^arena%d$")) ~= nil
+end
+
 -- Map a unit ID ("player", "boss1", "targettarget", ...) to its db.profile key.
 local function UnitToSettingsKey(unit)
     if not unit then return nil end
     if unit:match("^boss%d$") then return "boss" end
-    if unit:match("^arena%d$") then return "arena" end
+    if unit:match("^arena%d$") then return "boss" end
     if unit == "pet" then return "pet" end
     if db.profile[unit] then return unit end
     return nil
@@ -3023,7 +3067,7 @@ local unitSettingsKey = {
     player = "player", target = "target", targettarget = "targettarget",
     pet = "pet", focus = "focus", focustarget = "focustarget",
     boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
-    arena1 = "arena", arena2 = "arena", arena3 = "arena",
+    arena1 = "boss", arena2 = "boss", arena3 = "boss",
 }
 local function GetSettingsForUnit(unit)
     local p = db.profile

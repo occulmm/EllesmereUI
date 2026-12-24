@@ -330,7 +330,7 @@ function ns.UF_EffectivePortraitStyle(s, unit, ownLook)
     if isSimpleMini and (style == "detached" or style == "barOverlay") then
         return "attached"
     end
-    if unit and unit:match("^boss") and style == "detached" then
+    if ns.UF_IsBossUnit(unit) and style == "detached" then
         return "attached"
     end
     if style == "barOverlay" then
@@ -1241,7 +1241,7 @@ end
 --   unitToken : the unit this portrait belongs to ("player", "target", ...)
 local function ApplyDetachedPortraitShape(backdrop, uSettings, unitToken)
     -- Mini frames never use detached portraits.
-    local isMini = unitToken and (unitToken == "pet" or unitToken == "targettarget" or unitToken == "focustarget" or unitToken:match("^boss%d$"))
+    local isMini = unitToken and (unitToken == "pet" or unitToken == "targettarget" or unitToken == "focustarget" or ns.UF_IsBossUnit(unitToken))
     local isDetached = not isMini and ((uSettings and uSettings.portraitStyle) or db.profile.portraitStyle or "attached") == "detached"
     -- Blizzard Style: the portrait sits in the stock art's ring, never detached.
     if isDetached and ns.UF_Blizz() then isDetached = false end

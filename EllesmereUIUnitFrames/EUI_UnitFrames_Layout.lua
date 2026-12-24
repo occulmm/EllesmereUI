@@ -808,7 +808,7 @@ local function UpdateBordersForScale(frame, unit)
     if settings.portraitSeparator or frame._portraitSeparator then
         ns.UpdatePortraitSeparator(frame, frame.Portrait and frame.Portrait.backdrop,
             settings, effectiveSide, showPortrait and isAttached, ns.UF_Blizz(), nil,
-            unit:match("^boss%d$") and ns.UF_BossBorderSettings()
+            ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings()
                 or (unit == "targettarget" and GetMiniDonorSettings(unit) or nil))
     end
 end
@@ -864,7 +864,7 @@ local function GetFrameDimensions(unit, settingsOnly)
         local barH = settings.healthHeight + miniPowerH
         local w = showPortrait and (barH + settings.frameWidth) or settings.frameWidth
         return snap(w), snap(barH)
-    elseif unit:match("^boss") then
+    elseif ns.UF_IsBossUnit(unit) then
         local pH = powerIsAtt and (settings.powerHeight or 6) or 0
         local barH = settings.healthHeight + pH
         local adjPH = barH + pSizeAdj

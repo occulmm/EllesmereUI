@@ -2576,8 +2576,8 @@ local function InitializeFrames()
     -- this is a cheap no-op unless the user enabled one. On ns for the 200-local cap.
     ns.UpdateBossTargetBorders = function()
         local s = db.profile.boss
-        for i = 1, 5 do
-            local bUnit = "boss" .. i
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local bUnit = ns.UF_BOSS_STYLE_UNITS[i]
             local f = frames[bUnit]
             if f then
                 if f.unifiedBorder then
@@ -2634,8 +2634,8 @@ local function InitializeFrames()
                 end
             end
         end
-        for i = 1, 5 do
-            local bf = frames["boss" .. i]
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local bf = frames[ns.UF_BOSS_STYLE_UNITS[i]]
             if bf and bf.Power and bf.Health then
                 local s = GetSettingsForUnit("boss")
                 if s then
