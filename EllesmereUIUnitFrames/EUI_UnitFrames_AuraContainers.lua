@@ -1431,32 +1431,8 @@ local function PetAuraSettings()
     return PET_VIEW
 end
 
--- Arena wears the boss settings, with its own counts and purge glow. It has no
--- type borders on all buffs: only the purgeable ones are colored. It takes the db from the setters: ns.db is assigned one frame later
--- than the first build.
-local ARENA_VIEW
-do
-    local db
-    local setters = ns._internals.dbSetters
-    setters[#setters + 1] = function(v) db = v end
-    local OWN = {
-        maxBuffs = "maxBuffs", maxDebuffs = "maxDebuffs",
-        buffDispelBorder = "buffDispelBorder", -- never set: stays off
-    }
-    ARENA_VIEW = setmetatable({}, {
-        __index = function(_, k)
-            local p = db.profile
-            if OWN[k] then return p.arena[OWN[k]] end
-            if k:find("^buffPurgeGlow") then return p.arena[k] end
-            return p.boss[k]
-        end,
-        __newindex = function() end,
-    })
-end
-
 local function SettingsFor(unit)
     if unit == "pet" then return PetAuraSettings() end
-    if unit and unit:match("^arena%d$") then return ARENA_VIEW end
     if ns.UF_GetSettings then return ns.UF_GetSettings(unit) end
     local db = ns.db
     if not db then return nil end

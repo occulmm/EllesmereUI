@@ -2575,11 +2575,11 @@ local function InitializeFrames()
     -- OnEnter/OnLeave hooks; this only tracks target. Both borders default off, so
     -- this is a cheap no-op unless the user enabled one. On ns for the 200-local cap.
     ns.UpdateBossTargetBorders = function()
-        local s = db.profile.boss
         for i = 1, #ns.UF_BOSS_STYLE_UNITS do
             local bUnit = ns.UF_BOSS_STYLE_UNITS[i]
             local f = frames[bUnit]
             if f then
+                local s = GetSettingsForUnit(bUnit)
                 if f.unifiedBorder then
                     local isT = UnitIsUnit(bUnit, "target")
                     f._isTarget = (not issecretvalue(isT) and isT) and true or false
@@ -2637,7 +2637,7 @@ local function InitializeFrames()
         for i = 1, #ns.UF_BOSS_STYLE_UNITS do
             local bf = frames[ns.UF_BOSS_STYLE_UNITS[i]]
             if bf and bf.Power and bf.Health then
-                local s = GetSettingsForUnit("boss")
+                local s = GetSettingsForUnit(ns.UF_BOSS_STYLE_UNITS[i])
                 if s then
                     local ppPos = s.powerPosition or "below"
                     if ppPos == "below" or ppPos == "above" then

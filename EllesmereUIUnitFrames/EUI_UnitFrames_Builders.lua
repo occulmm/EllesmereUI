@@ -171,7 +171,8 @@ end
 -- updater. On ns to avoid the Lua 200-local cap.
 ns.ApplyBossBorderState = function(self)
     if not self.unifiedBorder then return end
-    local s = db.profile.boss
+    local key = UnitToSettingsKey(self._euiBaseUnit) or "boss"
+    local s = db.profile[key]
     if not s then return end
     local r, g, b, a, gradient
     if self._hovered and s.bossHoverBorderEnabled then
@@ -184,7 +185,7 @@ ns.ApplyBossBorderState = function(self)
         -- The normal color the reload sweep painted: the same settings table
         -- (the donor's while inheriting, never the unused boss copy).
         local bossPreview = ns._bossPreviewActive and self._euiUnit == "player"
-        local settings = ns.UF_BossBorderSettings()
+        local settings = ns.UF_BossBorderSettings(key)
         local paint, gradientSettings = ActiveGradientPainter(self.unifiedBorder, settings, "boss")
         r, g, b, a, gradient = BorderTint(paint, gradientSettings, self.unifiedBorder, settings, self._euiUnit, bossPreview and "boss")
     end
@@ -287,7 +288,7 @@ function ns.UF_SyncBorderColor(frame, unit, source)
     local settings = GetSettingsForUnit(unit)
     if not source then
         local isMini = unit == "pet" or unit == "targettarget" or unit == "focustarget"
-        source = ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings()
+        source = ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
             or (isMini and GetMiniDonorSettings(unit)) or settings
     end
     local channel, gradient

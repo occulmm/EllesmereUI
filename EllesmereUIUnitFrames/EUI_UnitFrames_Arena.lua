@@ -3,9 +3,11 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 --  EUI_UnitFrames_Arena.lua
 --
 --  Arena enemy frames (arena1-3), opt-in (db.profile.arena.enabled). They are
---  boss frames on other units: same styling and settings, listed in ns.frames
---  so reloads cover them. Position, spacing, trinket, spec icon, aura counts and
---  the purge glow are their own.
+--  boss frames on other units: same styling, listed in ns.frames so reloads
+--  cover them. Their settings table mirrors the boss frames' section by
+--  section, or keeps its own values for a section out of sync. Position,
+--  spacing, trinket, spec icon, aura counts and the purge glow are always
+--  their own.
 --
 --  Trinket cooldowns, enemy specs and diminishing returns are secret to
 --  addons. The trinket and the DR tray are Blizzard's own frames
@@ -64,6 +66,106 @@ ns.UF_ArenaPreview = {
     { name = "Varian", class = "WARRIOR", className = "Warrior", spec = "Protection", role = "TANK", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
 }
 
+-------------------------------------------------------------------------------
+--  Sync with the boss frames (arena.bossSync[section] == false: own values)
+-------------------------------------------------------------------------------
+-- The sections of the Boss Frames page, in page order; key = saved section id.
+ns.UF_ARENA_SECTIONS = {
+    { key = "display",    header = "DISPLAY",           label = "Display" },
+    { key = "auras",      header = "BUFFS AND DEBUFFS", label = "Buffs and Debuffs" },
+    { key = "healthBar",  header = "HEALTH BAR",        label = "Health Bar" },
+    { key = "powerBar",   header = "POWER BAR",         label = "Power Bar" },
+    { key = "castBar",    header = "CAST BAR",          label = "Cast Bar" },
+    { key = "indicators", header = "INDICATORS",        label = "Indicators" },
+}
+
+-- Which section a boss setting belongs to: exact keys first, then prefixes in
+-- order. Anything else sits in DISPLAY. "shared": no control of its own on the
+-- Arena Frames page, so it always follows the boss frames.
+local KEY_SECTION = {
+    showAbsorbs = "shared", showAuraTooltips = "shared",
+    showCastTarget = "indicators", oorAlpha = "indicators",
+    showBuffs = "auras", onlyPlayerBuffs = "auras",
+    onlyPlayerDebuffs = "auras", maxImportantDebuffs = "auras", textSize = "healthBar",
+    healthBarTexture = "display",
+    frameWidth = "healthBar", smoothBars = "healthBar", smoothPowerBars = "powerBar",
+    customFillColor = "healthBar", customPowerFillColor = "powerBar",
+    customPowerBgColor = "powerBar", customPowerBgAlpha = "powerBar",
+}
+local PREFIX_SECTION = {
+    { "castSpellTarget", "indicators" }, { "raidMarker", "indicators" },
+    { "cast", "castBar" }, { "showCast", "castBar" },
+    { "buff", "auras" }, { "debuff", "auras" }, { "simpleBuff", "auras" }, { "simpleDebuff", "auras" },
+    { "auraBorder", "auras" },
+    { "power", "powerBar" },
+    { "health", "healthBar" }, { "custom", "healthBar" }, { "dynamic", "healthBar" },
+    { "gradient", "healthBar" }, { "bgClass", "healthBar" }, { "bgGradient", "healthBar" },
+    { "leftText", "healthBar" }, { "rightText", "healthBar" }, { "centerText", "healthBar" },
+    { "extraText", "healthBar" }, { "blizz", "healthBar" }, { "level", "healthBar" },
+}
+function ns.UF_ArenaKeySection(key)
+    local section = KEY_SECTION[key]
+    if not section then
+        section = "display"
+        for i = 1, #PREFIX_SECTION do
+            local p = PREFIX_SECTION[i]
+            if key:sub(1, #p[1]) == p[1] then section = p[2]; break end
+        end
+        KEY_SECTION[key] = section
+    end
+    return section
+end
+
+function ns.UF_ArenaSynced(section)
+    local sync = db.profile.arena.bossSync
+    return not (sync and sync[section] == false)
+end
+
+local function Same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+local function Mirrored(key)
+    return not ns.UF_ARENA_OWN[key] and not key:find("^buffPurgeGlow")
+end
+
+-- Whether a section holds values other than the boss frames'.
+function ns.UF_ArenaDiffers(section)
+    local arena, boss = db.profile.arena, db.profile.boss
+    for k, v in pairs(boss) do
+        if Mirrored(k) and ns.UF_ArenaKeySection(k) == section and not Same(arena[k], v) then return true end
+    end
+    for k in pairs(arena) do
+        if boss[k] == nil and Mirrored(k) and ns.UF_ArenaKeySection(k) == section then return true end
+    end
+    return false
+end
+
+-- Copies every synced section over, before the frames read their settings.
+function ns.UF_SyncArenaSettings()
+    local arena, boss = db.profile.arena, db.profile.boss
+    if not arena.enabled then return end
+    -- Colored by the purge glow instead, unless the section has its own values.
+    if ns.UF_ArenaSynced("auras") then arena.buffDispelBorder = nil end
+    for k, v in pairs(boss) do
+        if Mirrored(k) and ns.UF_ArenaSynced(ns.UF_ArenaKeySection(k)) and not Same(arena[k], v) then
+            arena[k] = type(v) == "table" and EllesmereUI.Lite.DeepCopy(v) or v
+        end
+    end
+    for k in pairs(arena) do
+        if boss[k] == nil and Mirrored(k) and ns.UF_ArenaSynced(ns.UF_ArenaKeySection(k)) then arena[k] = nil end
+    end
+end
+
+-- The class color of a made-up opponent.
+function ns.UF_ArenaPreviewColor(i)
+    local c = RAID_CLASS_COLORS[ns.UF_ArenaPreview[i].class]
+    return c.r, c.g, c.b
+end
+
 local function InPreview()
     return ns._bossPreviewActive and ns._previewKind == "arena"
 end
@@ -90,6 +192,7 @@ local function Position()
         first:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, ns.UF_ScaledOffsets(first, pos.x, pos.y))
     end
     local spacing = db.profile.arena.stackSpacing
+    if db.profile.arena.bossStackDirection == "up" then spacing = -spacing end
     for i = 2, COUNT do
         local frame = frames["arena" .. i]
         frame:ClearAllPoints()
@@ -126,7 +229,7 @@ end
 
 -- Crop, zoom, border and corner radius as the debuffs have them.
 local function StyleIcon(icon, tex, cooldown, look, size, bordered)
-    local s = db.profile.boss
+    local s = db.profile.arena
     local cropped = s.debuffCropIcons == true
     local h = ns.GetAuraCropHeight(cropped, size, s.debuffCropPercent)
     local stock = ns.UF_Blizz and ns.UF_Blizz()
@@ -180,7 +283,7 @@ local FRAME_POINTS = {
 
 -- The frame's name text, wherever the boss settings put it.
 local function NameText(frame)
-    local s = db.profile.boss
+    local s = db.profile.arena
     if (s.leftTextContent or "name") == "name" then return frame.LeftText end
     if (s.rightTextContent or "perhp") == "name" then return frame.RightText end
     if s.centerTextContent == "name" then return frame.CenterText end
@@ -363,7 +466,7 @@ local function MirrorText(fs, source)
 end
 
 local function HealthText(frame)
-    local s = db.profile.boss
+    local s = db.profile.arena
     if (s.rightTextContent or "perhp") == "perhp" then return frame.RightText end
     if s.leftTextContent == "perhp" then return frame.LeftText end
     if s.centerTextContent == "perhp" then return frame.CenterText end
@@ -371,7 +474,7 @@ local function HealthText(frame)
 end
 
 local function LayoutPlaceholder(p, owner)
-    local s = db.profile.boss
+    local s = db.profile.arena
     local fill = owner.Health:GetStatusBarTexture()
     p.bar:SetTexture(fill and fill:GetTexture() or "Interface\\Buttons\\WHITE8x8")
 
@@ -384,7 +487,7 @@ local function LayoutPlaceholder(p, owner)
     p.portrait:SetShown(portrait ~= nil and portrait:IsShown())
     if portrait then p.portrait:SetAllPoints(portrait) end
 
-    local source = ns.UF_BossBorderSettings()
+    local source = ns.UF_BossBorderSettings("arena")
     local size = s.borderSizeOverride or source.borderSize or 1
     local color = source.borderColor or { r = 0, g = 0, b = 0 }
     local texture = source.borderTexture or "solid"
@@ -664,6 +767,7 @@ end
 function ns.UF_SpawnArenaFrames(setupMenu)
     if spawned or not db.profile.arena.enabled then return end
     spawned = true
+    ns.UF_SyncArenaSettings()
     for i = 1, COUNT do
         local unit = "arena" .. i
         local frame = ns.Engine.SpawnUnitFrame(unit, "EllesmereUIUnitFrames_Arena" .. i)

@@ -196,7 +196,7 @@ end
 --  domain, so range is measured against a known spell instead: a harm spell for
 --  attackable bosses (all specs, first known spell in the class chain wins), or
 --  the class baseline heal for friendly bosses (healer specs only). Whole-frame
---  alpha follows db.profile.boss.oorAlpha; 100% means no fade and the check
+--  alpha follows the frame's own oorAlpha; 100% means no fade and the check
 --  short-circuits. The ticker exists only while a boss frame is shown.
 --  (do-block: no persistent file-level locals.)
 -------------------------------------------------------------------------------
@@ -258,7 +258,7 @@ do
 
     local function TickOne(f, unit)
         if not db then return end
-        local oor = (db.profile.boss and db.profile.boss.oorAlpha) or 0.4
+        local oor = I.GetSettingsForUnit(unit).oorAlpha or 0.4
         if oor >= 1 or not UnitExists(unit) then
             ResetBossAlpha(f)
             return

@@ -114,12 +114,15 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
         end
     end
     local p = db.profile
+    -- The arena frames preview as boss frames over their own table.
+    local settingsKey = unitKey
+    if unitKey == "arena" then unitKey = "boss" end
     local settings
     if unitKey == "player" then settings = p.player
     elseif unitKey == "target" then settings = p.target
     elseif unitKey == "focus" then settings = p.focus
     elseif unitKey == "pet" then settings = p.pet
-    elseif unitKey == "boss" then settings = p.boss
+    elseif unitKey == "boss" then settings = p[settingsKey]
     elseif unitKey == "targettarget" then settings = p.targettarget
     elseif unitKey == "focustarget" then settings = p.focustarget
     else settings = p.player end
@@ -218,7 +221,7 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
     local pf = CreateFrame("Frame", nil, parent)
     -- The unit this dress shows: a kept header root hands the same frame to the
     -- next unit, so an allPreviews entry whose frame now shows another unit is stale.
-    pf._pvUnit = unitKey
+    pf._pvUnit = settingsKey
     -- Real frames render at UIParent's effective scale vs. the panel's smaller one;
     -- this ratio makes every pixel value match the real frames' physical size.
     local previewScale = UIParent:GetEffectiveScale() / parent:GetEffectiveScale()
@@ -289,7 +292,7 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
             elseif unitKey == "target" then curSettings = db.profile.target
             elseif unitKey == "focus" then curSettings = db.profile.focus
             elseif unitKey == "pet" then curSettings = db.profile.pet
-            elseif unitKey == "boss" then curSettings = db.profile.boss
+            elseif unitKey == "boss" then curSettings = db.profile[settingsKey]
             elseif unitKey == "targettarget" then curSettings = db.profile.targettarget
             elseif unitKey == "focustarget" then curSettings = db.profile.focustarget
             else curSettings = db.profile.player end
@@ -425,6 +428,10 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
         else
             hR, hG, hB = 0.8, 0.2, 0.2
         end
+        -- Arena opponents are players: their class color where a boss is red.
+        if settingsKey == "arena" and (isClassColored or not cFill) then
+            hR, hG, hB = ns.UF_ArenaPreviewColor(1)
+        end
         -- Dynamic Health Color outranks every flat source above, exactly as it
         -- does on the live bar. The preview's health percent is a known fake,
         -- so this takes the clean-number twin of the engine curve rather than
@@ -548,7 +555,7 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
         local function _pvName()
             -- The player's name as the live frame shows it (Forever surname).
             local n = (unitKey == "player") and (EllesmereUI.WithSurname(UnitName("player")) or "Player")
-                or (_previewCreatureNames[unitKey] or unitKey)
+                or (_previewCreatureNames[settingsKey] or unitKey)
             -- The slot's Name Format.
             if prefix and s then
                 n = EllesmereUI.ShortName(n, s[prefix .. "NameFormat"])
@@ -1671,8 +1678,7 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
     -- And bring it back when the preview re-shows without an Update (the panel
     -- unfolding from its mini window runs no OnShow callback).
     pf:HookScript("OnShow", function()
-        local uk = unitKey:match("^boss") and "boss" or unitKey
-        if ns.GetUnitFrameSource(uk) ~= "eui" then
+        if ns.GetUnitFrameSource(settingsKey) ~= "eui" then
             SyncDisabledOverlay()
             disabledOverlay:Show()
         end
@@ -2305,7 +2311,7 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
         elseif unitKey == "target" then s = db.profile.target
         elseif unitKey == "focus" then s = db.profile.focus
         elseif unitKey == "pet" then s = db.profile.pet
-        elseif unitKey == "boss" then s = db.profile.boss
+        elseif unitKey == "boss" then s = db.profile[settingsKey]
         elseif unitKey == "targettarget" then s = db.profile.targettarget
         elseif unitKey == "focustarget" then s = db.profile.focustarget
         else s = db.profile.player end
@@ -2395,12 +2401,11 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
         -- The frame border's settings: the donor's for the minis; the boss
         -- frames' own once the boss Border Style leaves Inherit (the live
         -- frames' ns.UF_BossBorderSettings).
-        local bds = (unitKey == "boss") and ns.UF_BossBorderSettings() or ds
+        local bds = (unitKey == "boss") and ns.UF_BossBorderSettings(settingsKey) or ds
 
         -- The preview mocks the EUI frame, so it counts as "enabled" only when the
         -- unit's source is the EUI frame.
-        local unitKey2 = unitKey:match("^boss") and "boss" or unitKey
-        local isEnabled = ns.GetUnitFrameSource(unitKey2) == "eui"
+        local isEnabled = ns.GetUnitFrameSource(settingsKey) == "eui"
         if isEnabled then
             disabledOverlay:Hide()
             pf:SetAlpha(1)
@@ -2624,6 +2629,9 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
                     uHR, uHG, uHB = 37/255, 193/255, 29/255
                 else
                     uHR, uHG, uHB = 0.8, 0.2, 0.2
+                end
+                if settingsKey == "arena" and (isCC or not cFill) then
+                    uHR, uHG, uHB = ns.UF_ArenaPreviewColor(1)
                 end
                 -- Dynamic Health Color overrides the flat sources above (see the
                 -- build-time twin); resolved at the preview's fake health percent.
@@ -4746,8 +4754,8 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
     pf._disabledOverlay = disabledOverlay
     -- Clean up any orphaned preview for this unit key before storing the new one
     -- (a frame dressed again for another unit keeps its overlay for that unit)
-    local oldPv = allPreviews[unitKey]
-    if oldPv and oldPv ~= pf and oldPv._pvUnit == unitKey then
+    local oldPv = allPreviews[settingsKey]
+    if oldPv and oldPv ~= pf and oldPv._pvUnit == settingsKey then
         if oldPv._disabledOverlay then oldPv._disabledOverlay:Hide() end
     end
     -- Also purge any orphaned previews (parent set to nil by ClearContentHeaderInner)
@@ -4760,6 +4768,6 @@ function ns.UFO_BuildUnitPreview(parent, unitKey, side)
             allPreviews[k] = nil
         end
     end
-    allPreviews[unitKey] = pf
+    allPreviews[settingsKey] = pf
     return pf
 end

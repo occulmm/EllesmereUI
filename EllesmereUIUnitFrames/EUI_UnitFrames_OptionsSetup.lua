@@ -203,7 +203,7 @@ local function SetupOptionsPanel()
         -- the preview shows exactly the fake set. Restored by ReloadFrames when
         -- the preview is disabled.
         if ns.UF_HideAuraContainers then ns.UF_HideAuraContainers(frame) end
-        local settings = ns._previewKind == "arena" and ns.UF_AuraSettings("arena1") or db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         local simpleMode = ns.GetBossSimpleDebuffMode(settings)
         local simple = simpleMode ~= "none"
         -- No debuffs shown at all (Simple Debuff Display None + Debuffs Location
@@ -397,7 +397,7 @@ local function SetupOptionsPanel()
         -- Suppress the real (player-unit) buffs while preview is up. Restored by
         -- ReloadFrames when the preview is disabled.
         if ns.UF_HideAuraContainers then ns.UF_HideAuraContainers(frame) end
-        local settings = ns._previewKind == "arena" and ns.UF_AuraSettings("arena1") or db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         local simpleMode = ns.GetBossSimpleBuffMode(settings)
         local simple = simpleMode ~= "none"
         -- Simple Buff Display overrides Buffs Location, so only bail on the
@@ -527,7 +527,7 @@ local function SetupOptionsPanel()
         local castbar = frame.Castbar
         local castbarBg = castbar and castbar:GetParent()
         if not castbar or not castbarBg then return end
-        local settings = db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         if settings.showCastbar == false then
             castbarBg:Hide()
             return
@@ -609,7 +609,7 @@ local function SetupOptionsPanel()
     -- parked so the engine's text painter stops overwriting it; SetText with a
     -- literal string is secret-safe. Restored on clear.
     local function BossPreviewNameFS(f)
-        local s = db.profile.boss
+        local s = db.profile[ns._previewKind or "boss"]
         local lc = (s and s.leftTextContent) or "name"
         local rc = (s and s.rightTextContent) or "perhp"
         local cc = (s and s.centerTextContent) or "none"
@@ -671,8 +671,7 @@ local function SetupOptionsPanel()
             -- Arena opponents are players: each preview slot has a class.
             local slot = f == frames.arena1 and 1 or f == frames.arena2 and 2 or f == frames.arena3 and 3
             if slot then
-                local c = RAID_CLASS_COLORS[ns.UF_ArenaPreview[slot].class]
-                r, g, b = c.r, c.g, c.b
+                r, g, b = ns.UF_ArenaPreviewColor(slot)
             end
             h:SetStatusBarColor(r, g, b)
             -- oUF's own update may re-color on the next tick; this PostUpdate keeps

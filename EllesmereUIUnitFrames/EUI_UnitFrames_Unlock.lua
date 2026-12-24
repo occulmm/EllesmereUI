@@ -51,8 +51,7 @@ local function RegisterUFUnlockElements()
         -- owner (ns.UF_MINI_OWNER), and so does a class resource bar unlocked
         -- from the player frame.
         local function MoverVisKey(key)
-            return ns.UF_MINI_OWNER[key] or (key == "classPower" and "player")
-                or (key == "arena" and "boss") or key
+            return ns.UF_MINI_OWNER[key] or (key == "classPower" and "player") or key
         end
         local function MakeUFElement(key, order)
             return MK({
@@ -121,7 +120,7 @@ local function RegisterUFUnlockElements()
                 -- the overlay grows down to wrap it. Other units return 0.
                 getBottomExtra = function(k)
                     if k ~= "boss" and k ~= "arena" then return 0 end
-                    local b = db.profile.boss
+                    local b = db.profile[k]
                     if b and b.showCastbar ~= false then return b.castbarHeight or 14 end
                     return 0
                 end,

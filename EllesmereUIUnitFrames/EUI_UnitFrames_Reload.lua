@@ -77,6 +77,7 @@ ReloadFramesBody = function()
     if InCombatLockdown() then
         return
     end
+    ns.UF_SyncArenaSettings()
 
     -- Normalize opacity values: old profiles stored 0-1 floats, new format is 0-100 integers
     do
@@ -734,7 +735,7 @@ ReloadFramesBody = function()
                         local absSettings = settings
                         local absStyle = settings.showPlayerAbsorb
                         if ns.UF_IsBossUnit(unit) then
-                            if db.profile.boss and db.profile.boss.showAbsorbs == false then
+                            if settings.showAbsorbs == false then
                                 absStyle = nil
                             else
                                 absSettings = db.profile.target or settings
@@ -1706,7 +1707,7 @@ ReloadFramesBody = function()
                 -- ns.UF_FrameBorderPad mirrors this apply for size matching: change the two together.
                 local boss = ns.UF_IsBossUnit(unit)
                 local bsrc = donorSettings
-                if boss then bsrc = ns.UF_BossBorderSettings() end
+                if boss then bsrc = ns.UF_BossBorderSettings(UnitToSettingsKey(unit)) end
                 local bs = settings.borderSizeOverride or bsrc.borderSize or 1
                 local bc = bsrc.borderColor or { r = 0, g = 0, b = 0 }
                 local btex = bsrc.borderTexture or "solid"
@@ -1916,7 +1917,7 @@ ReloadFramesBody = function()
         if type(unit) == "string" and type(frame) == "table" and frame.unifiedBorder then
             local isMini = (unit == "pet" or unit == "targettarget" or unit == "focustarget")
             local isBoss = ns.UF_IsBossUnit(unit)
-            local src = isBoss and ns.UF_BossBorderSettings()
+            local src = isBoss and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
                 or (isMini and GetMiniDonorSettings(unit)) or GetSettingsForUnit(unit)
             local us = GetSettingsForUnit(unit)
             if frame._euiBorderColorSource or (src and (src.borderClassColored or ns.UF_ClassificationBorderEnabled(src, unit)
@@ -2009,7 +2010,7 @@ ns.UF_PAD_KEYS = { "player", "target", "focus", "pet", "targettarget", "focustar
 -- looks (no EllesmereUI border), for the class resource bar and the boss
 -- stack. Reads settings only. Change together with the sweep.
 function ns.UF_FrameBorderPad(k)
-    if k == "classPower" or k == "boss" or ns.UF_Blizz() then return nil end
+    if k == "classPower" or k == "boss" or k == "arena" or ns.UF_Blizz() then return nil end
     local settings = GetSettingsForUnit(k)
     if not settings then return nil end
     local isMini = (k == "pet" or k == "targettarget" or k == "focustarget")

@@ -195,12 +195,13 @@ function ns.SyncHealthVisibilityEvents()
 end
 
 -- The settings key a hover on frame reads: its spawn unit (a boss slot reads
--- "boss"), never the live one, which a vehicle swaps (toggleForVehicle: the
--- player frame then shows "vehicle" and the pet frame "player").
+-- "boss", an arena slot "arena"), never the live one, which a vehicle swaps
+-- (toggleForVehicle: the player frame then shows "vehicle" and the pet frame
+-- "player").
 local function HoverKey(frame)
     local base = frame._euiBaseUnit
     if not base then return nil end
-    return ns.UF_IsBossUnit(base) and "boss" or base
+    return (base:gsub("^(%a+)%d$", "%1"))
 end
 
 -- The frame whose visibility settings a hover on frame drives, and its key, or

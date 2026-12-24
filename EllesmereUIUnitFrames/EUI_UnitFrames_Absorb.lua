@@ -818,7 +818,7 @@ function ns.UF_MaxHpApply(frame, unitKey)
     if not (ab and ab._hpBar and db) then return end
     local s
     if IS_BOSS_UNIT[unitKey] then
-        local b = db.profile.boss
+        local b = GetSettingsForUnit(unitKey)
         if not (b and b.showAbsorbs == false) then s = db.profile.target end
     elseif ns.UF_MAXHP_UNITS[unitKey] then
         s = GetSettingsForUnit(unitKey)
@@ -923,7 +923,7 @@ function ns.UF_AbsorbGlowApply(frame, unit)
     if not (ab and ab._forward) then return end
     local s
     if ns.UF_IsBossUnit(unit) then
-        if not (db.profile.boss and db.profile.boss.showAbsorbs == false) then s = db.profile.target end
+        if GetSettingsForUnit(unit).showAbsorbs ~= false then s = db.profile.target end
     else
         s = GetSettingsForUnit(unit)
     end
@@ -1326,7 +1326,7 @@ local function CreateAbsorbBar(frame, unit, settings)
             -- absorb cog (nil = enabled).
             local bossAbsorbOff
             if updUnit and IS_BOSS_UNIT[updUnit] then
-                bossAbsorbOff = db.profile.boss and db.profile.boss.showAbsorbs == false
+                bossAbsorbOff = s and s.showAbsorbs == false
                 s = db.profile.target or s
             end
             local ha = ab._healAbsorb

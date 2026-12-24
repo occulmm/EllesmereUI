@@ -232,7 +232,8 @@ do
             for _, key in ipairs(UNITS) do
                 if not ns.UF_DarkThemeOn(db.profile[key]) then return false end
             end
-            return true
+            local arena = db.profile.arena
+            return not arena.enabled or ns.UF_DarkThemeOn(arena)
         end,
         setOn = function(on)
             if not (db and db.profile) then return end
@@ -241,6 +242,7 @@ do
                 local s = db.profile[key]
                 if s then s.darkTheme = on end
             end
+            if db.profile.arena.enabled then db.profile.arena.darkTheme = on end
             if ns.ReloadFrames then ns.ReloadFrames() end
         end,
     })

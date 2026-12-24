@@ -20,6 +20,7 @@ local PoolGen, PoolIsIdle, PoolKeep = EllesmereUI._Pool.Gen, EllesmereUI._Pool.I
 
 local PAGE_DISPLAY   = "Main Frames"
 local PAGE_BOSS      = "Boss Frames"
+local PAGE_ARENA     = "Arena Frames"
 local PAGE_MINI      = "Mini Frames"
 local PAGE_AURA_BARS = "Player Aura Bars"
 local PAGE_UNLOCK    = "Unlock Mode"
@@ -759,12 +760,12 @@ end
 -- stock styles drop the rows. B = the boss settings table (boss1-5 share it);
 -- onChange repaints. Returns the height built. On ns: the page builders sit at
 -- their upvalue caps.
-function ns.UF_BossFrameBorderRows(W, parent, y, B, onChange)
+function ns.UF_BossFrameBorderRows(W, parent, y, B, onChange, key)
     local BS = EllesmereUI.BlizzStyle
     local y0 = y
     local function Inheriting() return B.borderCustom ~= true end
     -- What the live frames draw: the donor's border while inheriting.
-    local function Src() return ns.UF_BossBorderSettings() end
+    local function Src() return ns.UF_BossBorderSettings(key) end
     local NEEDS_STYLE = "This option requires a Border Style other than Inherit (Main Frames)."
     local texValues, texOrder = EllesmereUI.GetBorderTextureDropdown()
     table.insert(texOrder, 1, "inherit")
@@ -941,6 +942,7 @@ local TRACKED_TITLES = {
     target = "Target Tracked Auras",
     focus  = "Focus Tracked Auras",
     boss   = "Boss Tracked Auras",
+    arena  = "Arena Tracked Auras",
 }
 local function TrackedList(unitKey, field)
     local db = ns.db
@@ -1000,7 +1002,7 @@ function ns.UFOpt_ShowTrackedAuras(unitKey)
         -- to Only My Casts (nameplate parity) with an any-caster OPT-OUT map;
         -- target/focus includes default to any caster with a MINE OPT-IN map.
         -- Engine: AppendIncludeLinks in EUI_UnitFrames_AuraContainers.lua.
-        includeMine = (unitKey == "boss") and {
+        includeMine = (unitKey == "boss" or unitKey == "arena") and {
             anyGet = function() return TrackedList(unitKey, "debuffIncludeAnyCaster") end,
         } or {
             mineGet = function() return TrackedList(unitKey, "debuffIncludeMine") end,
@@ -1024,7 +1026,7 @@ function ns.UFOpt_ShowTrackedAuras(unitKey)
                 -- any-caster opt-out; target/focus: MINE opt-in). Same kind copies
                 -- them as-is; across kinds the set is inverted so every copied
                 -- entry keeps the scope it showed with.
-                local srcBoss, dstBoss = srcKey == "boss", unitKey == "boss"
+                local srcBoss, dstBoss = srcKey == "boss", unitKey == "boss" or unitKey == "arena"
                 if srcBoss == dstBoss then
                     dst.debuffIncludeAnyCaster = Clone(src.debuffIncludeAnyCaster)
                     dst.debuffIncludeMine = Clone(src.debuffIncludeMine)
@@ -2103,6 +2105,7 @@ initFrame:SetScript("OnEvent", function(self)
         _previewCreatureNames.targettarget = PREVIEW_ENEMY_NAMES[math.random(#PREVIEW_ENEMY_NAMES)]
         _previewCreatureNames.focustarget  = PREVIEW_ENEMY_NAMES[math.random(#PREVIEW_ENEMY_NAMES)]
         _previewCreatureNames.boss         = PREVIEW_BOSS_NAMES[math.random(#PREVIEW_BOSS_NAMES)]
+        _previewCreatureNames.arena        = ns.UF_ArenaPreview[1].name
         -- Cast spell: class pool + universal hearthstones, cast time validated via API.
         local _, classToken = UnitClass("player")
         local classPool = CLASS_CAST_SPELLS[classToken] or {}
@@ -3216,13 +3219,15 @@ initFrame:SetScript("OnEvent", function(self)
     end
 
     ---------------------------------------------------------------------------
-    --  Boss Frames page  (single-unit page; no unit dropdown -- boss only)
+    --  Boss Frames and Arena Frames pages  (single-unit pages; no unit
+    --  dropdown). The Arena page is the Boss page over the arena frames' table.
     ---------------------------------------------------------------------------
     -- Stored on ns (not init-function locals) to stay clear of the Lua 5.1 200-local
     -- cap. Header builder mirrors the Mini page's minus the unit dropdown (boss is the
     -- only unit here); click-navigation block reuses the Mini page's machinery.
-    ns._bossHeaderBuilder = nil
+    ns._bossHeaderBuilder, ns._arenaHeaderBuilder = nil, nil
     ns._BuildBossPage = function(pageName, parent, yOffset)
+        local key = pageName == PAGE_ARENA and "arena" or "boss"
         local W = EllesmereUI.Widgets
         local y = yOffset
 
@@ -3231,10 +3236,10 @@ initFrame:SetScript("OnEvent", function(self)
         -------------------------------------------------------------------
         --  CONTENT HEADER  (preview only, no dropdown)
         -------------------------------------------------------------------
-        ns._bossHeaderBuilder = function(hdr, hdrW)
+        local function HeaderBuilder(hdr, hdrW)
             local fy = -20
             local side = unitSide.boss or "right"
-            local preview = ns.UFO_BuildUnitPreview(hdr, "boss", side)
+            local preview = ns.UFO_BuildUnitPreview(hdr, key, side)
             activePreview = preview
             local previewScale = preview._previewScale or 1
             local initBuffTopPad = preview._buffTopPad or 0
@@ -3250,212 +3255,24 @@ initFrame:SetScript("OnEvent", function(self)
             preview._headerFixedH = 20 + 20
             return math.abs(fy)
         end
-        EllesmereUI:SetContentHeader(ns._bossHeaderBuilder)
+        if key == "boss" then
+            ns._bossHeaderBuilder = HeaderBuilder
+        else
+            -- Off, the arena table holds no look to preview.
+            ns._arenaHeaderBuilder = ns.GetUnitFrameSource("arena") == "eui" and HeaderBuilder or nil
+        end
+        if key == "boss" or ns._arenaHeaderBuilder then
+            EllesmereUI:SetContentHeader(HeaderBuilder)
+        else
+            EllesmereUI:ClearContentHeader()
+        end
 
         parent._showRowDivider = true
 
         -------------------------------------------------------------------
         --  Boss section
         -------------------------------------------------------------------
-        y = -ns.UFO_BuildBossOptions(W, parent, y)
-
-        -- Arena frames share this page: they wear every setting above, and only
-        -- what is special to arena is set here.
-        do
-            local arena = ns.db.profile.arena
-            local function Apply()
-                if ns.UF_ApplyArenaSettings then ns.UF_ApplyArenaSettings() end
-            end
-            local _, h = W:SectionHeader(parent, "ARENA FRAMES", y);  y = y - h
-            _, h = W:DualRow(parent, y,
-                { type="toggle", text="Enable Arena Frames", undoReload=true,
-                  tooltip="Arena enemy frames that use the Boss Frames settings. Move them in Unlock Mode.",
-                  getValue=function() return arena.enabled == true end,
-                  setValue=function(v)
-                      arena.enabled = v and true or false
-                      EllesmereUI:ShowConfirmPopup({
-                          title       = "Reload Required",
-                          message     = "Turning arena frames on or off requires a UI reload.",
-                          confirmText = "Reload Now",
-                          cancelText  = "Later",
-                          reload      = true,
-                      })
-                  end },
-                { type="toggle", text="Preview Arena Frames", noUndo=true,
-                  disabled=function() return not (ns.frames and ns.frames.arena1) end,
-                  disabledTooltip="Enable Arena Frames",
-                  tooltip="Shows the arena frames with example data while this window is open.",
-                  getValue=function() return ns._bossPreviewActive and ns._previewKind == "arena" or false end,
-                  setValue=function(v)
-                      if ns.SetBossPreview then ns.SetBossPreview(v, "arena") end
-                  end }
-            );  y = y - h
-            local row
-            row, h = W:DualRow(parent, y,
-                { type="slider", text="Arena Spacing", min=30, max=200, step=1,
-                  getValue=function() return arena.stackSpacing end,
-                  setValue=function(v) arena.stackSpacing = v; Apply() end },
-                { type="toggle", text="Show PvP Trinket",
-                  getValue=function() return arena.showTrinket ~= false end,
-                  setValue=function(v) arena.showTrinket = v and true or false; Apply() end }
-            );  y = y - h
-            EllesmereUI.BuildInlineCog(row._rightRegion, {
-                title = "PvP Trinket",
-                rows = {
-                    { type = "dropdown", label = "Trinket Anchor",
-                      values = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" },
-                      order = { "left", "right", "top", "bottom", "center" },
-                      get = function() return arena.trinketAnchor end,
-                      set = function(v) arena.trinketAnchor = v; Apply() end },
-                    { type = "slider", label = "Size", min = 16, max = 64, step = 1,
-                      get = function() return arena.trinketSize end,
-                      set = function(v) arena.trinketSize = v; Apply() end },
-                    { type = "slider", label = "Offset X", min = -100, max = 100, step = 1,
-                      get = function() return arena.trinketX end,
-                      set = function(v) arena.trinketX = v; Apply() end },
-                    { type = "slider", label = "Offset Y", min = -100, max = 100, step = 1,
-                      get = function() return arena.trinketY end,
-                      set = function(v) arena.trinketY = v; Apply() end },
-                    { type = "toggle", label = "Border",
-                      tooltip = "Crop, zoom, border and corners follow the Boss Frames debuffs.",
-                      get = function() return arena.trinketBorder ~= false end,
-                      set = function(v) arena.trinketBorder = v and true or false; Apply() end },
-                },
-            })
-            row, h = W:DualRow(parent, y,
-                { type="toggle", text="Show Spec Icon",
-                  getValue=function() return arena.showSpec ~= false end,
-                  setValue=function(v) arena.showSpec = v and true or false; Apply() end },
-                { type="toggle", text="Show Role Icon",
-                  getValue=function() return arena.showRole ~= false end,
-                  setValue=function(v) arena.showRole = v and true or false; Apply() end }
-            );  y = y - h
-            local function Slider(label, key, min, max)
-                return { type = "slider", label = label, min = min, max = max, step = 1,
-                    get = function() return arena[key] end,
-                    set = function(v) arena[key] = v; Apply() end }
-            end
-            local function Pick(label, key, values, order)
-                return { type = "dropdown", label = label, values = values, order = order,
-                    get = function() return arena[key] end,
-                    set = function(v) arena[key] = v; Apply() end }
-            end
-            local sides = { left = "Left", right = "Right", top = "Top", bottom = "Bottom", center = "Center" }
-            local sideOrder = { "left", "right", "top", "bottom", "center" }
-            local spots = { topleft = "Top Left", top = "Top", topright = "Top Right", left = "Left",
-                center = "Center", right = "Right", bottomleft = "Bottom Left", bottom = "Bottom",
-                bottomright = "Bottom Right" }
-            local spotOrder = { "topleft", "top", "topright", "left", "center", "right",
-                "bottomleft", "bottom", "bottomright" }
-            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Icon", rows = {
-                Pick("Spec Anchor", "specAnchor", sides, sideOrder),
-                Slider("Size", "specSize", 16, 64),
-                Slider("Offset X", "specX", -100, 100),
-                Slider("Offset Y", "specY", -100, 100),
-            } })
-            EllesmereUI.BuildInlineCog(row._rightRegion, { title = "Role Icon", rows = {
-                Pick("Icon Style", "roleStyle",
-                    { modern = "Modern", blizzLight = "Modern Light", pixels = "Pixels",
-                      modernCircle = "Modern Circle", styled = "Styled", classicCircle = "Classic Circle",
-                      classic = "Classic", blizzDefault = "Blizz Default" },
-                    { "modern", "blizzLight", "pixels", "modernCircle", "styled", "classicCircle",
-                      "classic", "blizzDefault" }),
-                { type = "toggle", label = "Show on Healers",
-                  get = function() return arena.roleShowHealer ~= false end,
-                  set = function(v) arena.roleShowHealer = v and true or false; Apply() end },
-                { type = "toggle", label = "Show on Tanks",
-                  get = function() return arena.roleShowTank ~= false end,
-                  set = function(v) arena.roleShowTank = v and true or false; Apply() end },
-                { type = "toggle", label = "Show on DPS",
-                  get = function() return arena.roleShowDPS ~= false end,
-                  set = function(v) arena.roleShowDPS = v and true or false; Apply() end },
-                Pick("Position", "roleAnchor", spots, spotOrder),
-                Slider("Size", "roleSize", 8, 48),
-                Slider("Offset X", "roleX", -100, 100),
-                Slider("Offset Y", "roleY", -100, 100),
-            } })
-            local function AurasChanged()
-                ReloadAndUpdate()
-                if ns.RefreshBossPreviewDebuffs then ns.RefreshBossPreviewDebuffs() end
-            end
-            row, h = W:DualRow(parent, y,
-                { type="slider", text="Arena Max Buffs", min=1, max=16, step=1,
-                  getValue=function() return arena.maxBuffs end,
-                  setValue=function(v) arena.maxBuffs = v; AurasChanged() end },
-                { type="slider", text="Arena Max Debuffs", min=1, max=16, step=1,
-                  getValue=function() return arena.maxDebuffs end,
-                  setValue=function(v) arena.maxDebuffs = v; AurasChanged() end }
-            );  y = y - h
-            -- Under Max Buffs: the purge glow and the dispel colors.
-            local rows = EllesmereUI.GlowOptions.PopupRows(
-                UF_PurgeGlowDesc(function() return arena end), "Purgeable Buff Glow")
-            rows[1].tooltip = "Marks the enemy buffs you can purge or spellsteal."
-            -- A fourth color: by dispel type. The color also borders the
-            -- purgeable buffs.
-            for _, r in ipairs(rows) do
-                if r.type == "multiswatch" then
-                    r.label = "Glow and Border Color"
-                    r.swatches[#r.swatches + 1] = {
-                        tooltip = "By Type: the Dispel Colors set under Raid Frames",
-                        refreshAlpha = function() return arena.buffPurgeGlowColorMode == "bytype" and 1 or 0.3 end,
-                        onClick = function()
-                            arena.buffPurgeGlowColorMode = "bytype"
-                            ReloadAndUpdate(); EllesmereUI:RefreshPage()
-                        end,
-                        getValue = function()
-                            local raid = EllesmereUI._ModuleNS.EllesmereUIRaidFrames
-                            local c = raid and raid.db and raid.db.profile.dispelColorMagic
-                            if c then return c.r, c.g, c.b, 1 end
-                            return 0.354, 0.396, 0.74, 1
-                        end }
-                end
-            end
-            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Arena Buffs", rows = rows })
-            row, h = W:DualRow(parent, y,
-                { type="dropdown", text="Spec Text",
-                  values={ none="None", spec="Spec", class="Class", specclass="Spec and Class" },
-                  order={ "none", "spec", "class", "specclass" },
-                  getValue=function() return arena.specText end,
-                  setValue=function(v) arena.specText = v; Apply() end },
-                { type="toggle", text="Show CC Icon",
-                  tooltip="A large icon for the crowd control on the opponent.",
-                  getValue=function() return arena.showCC == true end,
-                  setValue=function(v) arena.showCC = v and true or false; Apply() end }
-            );  y = y - h
-            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Spec Text", rows = {
-                Pick("Position", "specTextAnchor", spots, spotOrder),
-                Slider("Size", "specTextSize", 8, 24),
-                Slider("Offset X", "specTextX", -100, 100),
-                Slider("Offset Y", "specTextY", -100, 100),
-                { type = "toggle", label = "Hide Name",
-                  get = function() return arena.hideName == true end,
-                  set = function(v) arena.hideName = v and true or false; Apply() end },
-            } })
-            EllesmereUI.BuildInlineCog(row._rightRegion, { title = "CC Icon", rows = {
-                Pick("Anchor", "ccAnchor", sides, sideOrder),
-                Slider("Size", "ccSize", 16, 64),
-                Slider("Offset X", "ccX", -200, 200),
-                Slider("Offset Y", "ccY", -100, 100),
-            } })
-            row, h = W:DualRow(parent, y,
-                { type="toggle", text="Show DR Tracker",
-                  tooltip="The game's diminishing returns icons. Turning this on also turns on the game's setting for them on enemies.",
-                  getValue=function() return arena.showDR == true end,
-                  setValue=function(v)
-                      arena.showDR = v and true or false
-                      if v then C_CVar.SetCVar("spellDiminishPVPEnemiesEnabled", "1") end
-                      Apply()
-                  end },
-                EllesmereUI.BlankRowCfg()
-            );  y = y - h
-            EllesmereUI.BuildInlineCog(row._leftRegion, { title = "DR Tracker", rows = {
-                Pick("Anchor", "drAnchor", { left = "Left", right = "Right", top = "Top", bottom = "Bottom" },
-                    { "left", "right", "top", "bottom" }),
-                Slider("Size", "drSize", 14, 48),
-                Slider("Offset X", "drX", -200, 200),
-                Slider("Offset Y", "drY", -100, 100),
-            } })
-        end
+        y = -ns.UFO_BuildBossOptions(W, parent, y, key, key == "arena" and ns.UFO_BuildArenaSection or nil)
 
         -------------------------------------------------------------------
         --  CLICK NAVIGATION  (mirrors the Mini Frames page)
@@ -3561,7 +3378,8 @@ initFrame:SetScript("OnEvent", function(self)
     -- frame's settings (nil unitFn: the cast bar row); mini: a mini frame's key,
     -- which follows its main frame while its Bar Texture is Inherit; apply: the
     -- page's own refresh after a write.
-    local function TexBgRowCfg(unitFn, apply, mini)
+    -- key: the arena frames' own key (their mini is "boss").
+    local function TexBgRowCfg(unitFn, apply, mini, key)
         if not unitFn then
             return { type = "toggle", label = "Textured Background",
                 disabled = function() return db.profile.castBarTexture == "blizzard" end,
@@ -3592,7 +3410,7 @@ initFrame:SetScript("OnEvent", function(self)
             get = function()
                 local s = unitFn()
                 if not s then return false end
-                if Inheriting(s) then return ns.UF_TexBgOn(mini) end
+                if Inheriting(s) then return ns.UF_TexBgOn(key or mini) end
                 return s.textureBg == true
             end,
             set = function(v)
@@ -3639,7 +3457,9 @@ initFrame:SetScript("OnEvent", function(self)
     EllesmereUI:RegisterModule("EllesmereUIUnitFrames", {
         title       = "Unit Frames",
         description = "Configure unit frame appearance and behavior.",
-        pages       = { PAGE_DISPLAY, PAGE_BOSS, PAGE_MINI, PAGE_AURA_BARS },
+        -- (WoW Forever has no arenas.)
+        pages       = EllesmereUI.IS_FOREVER and { PAGE_DISPLAY, PAGE_BOSS, PAGE_MINI, PAGE_AURA_BARS }
+            or { PAGE_DISPLAY, PAGE_BOSS, PAGE_ARENA, PAGE_MINI, PAGE_AURA_BARS },
         -- Player Aura Bars draws over the scroll frame: no inline search there.
         noSearchPages = { [PAGE_AURA_BARS] = true },
         searchTerms = ufSearchTerms,
@@ -3661,7 +3481,7 @@ initFrame:SetScript("OnEvent", function(self)
             ns.UF_AskExisting2DMirror()
             if pageName == PAGE_DISPLAY then
                 return BuildFrameDisplayPage(pageName, parent, yOffset)
-            elseif pageName == PAGE_BOSS then
+            elseif pageName == PAGE_BOSS or pageName == PAGE_ARENA then
                 return ns._BuildBossPage(pageName, parent, yOffset)
             elseif pageName == PAGE_MINI then
                 return BuildMiniPage(pageName, parent, yOffset)
@@ -3674,6 +3494,8 @@ initFrame:SetScript("OnEvent", function(self)
                 return _displayHeaderBuilder
             elseif pageName == PAGE_BOSS then
                 return ns._bossHeaderBuilder
+            elseif pageName == PAGE_ARENA then
+                return ns._arenaHeaderBuilder
             elseif pageName == PAGE_MINI then
                 return _miniHeaderBuilder
             end
