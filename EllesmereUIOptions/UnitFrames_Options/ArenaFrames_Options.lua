@@ -333,13 +333,23 @@ function ns.UFO_BuildArenaSection(parent, y)
     EllesmereUI.BuildInlineCog(row._leftRegion, { title = "Arena Buffs", rows = rows })
     -- The last row, on both games.
     local function CarrierRow(top)
-        local _, rowH = W:DualRow(parent, top,
+        local carrierRow, rowH = W:DualRow(parent, top,
             { type="toggle", text="Show Carrier Icon",
-              tooltip="Battlegrounds: shows the flag or orb a carrier holds, on green for your own team and red for the enemy. It sits where the spec icon is in arenas.",
+              tooltip="Battlegrounds: shows the flag or orb a carrier holds. The last preview frame shows it.",
               getValue=function() return arena.showCarrier ~= false end,
               setValue=function(v) arena.showCarrier = v and true or false; Apply() end },
             EllesmereUI.BlankRowCfg()
         )
+        EllesmereUI.BuildInlineCog(carrierRow._leftRegion, { title = "Carrier Icon", rows = {
+            Pick("Anchor", "carrierAnchor", sides, sideOrder),
+            Slider("Size", "carrierSize", 12, 64),
+            Slider("Offset X", "carrierX", -200, 200),
+            Slider("Offset Y", "carrierY", -100, 100),
+            { type = "toggle", label = "Team Color",
+              tooltip = "A box behind the icon: green for your own team, red for the enemy.",
+              get = function() return arena.carrierTeamColor == true end,
+              set = function(v) arena.carrierTeamColor = v and true or false; Apply() end },
+        } })
         return top - rowH
     end
     if forever then return CarrierRow(y) end

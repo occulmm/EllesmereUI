@@ -17,8 +17,8 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 --  icon is an AuraKit container (Blizzard's DebuffFrame cannot move: it calls
 --  into its parent).
 --
---  A battleground's carriers can be on the player's own side: an icon shows what
---  they carry on green (own side) or red (enemy).
+--  A battleground's carriers can be on the player's own side. An icon of its own
+--  shows what they carry.
 --
 --  WoW Forever has no specs and loads no CompactArenaFrame: no spec, role,
 --  trinket, DR or placeholders there, only the frames, auras and CC icon.
@@ -180,6 +180,12 @@ end
 -- The preview fills the slots that have a made-up opponent.
 local function InPreview(i)
     return ns._bossPreviewActive and ns._previewKind == "arena" and i <= #ns.UF_ArenaPreview
+end
+
+-- The last preview frame stands for a battleground's carrier: the carrier icon
+-- instead of the spec icon and the trinket.
+local function CarrierPreview(i)
+    return i == #ns.UF_ArenaPreview and InPreview(i) and db.profile.arena.showCarrier ~= false
 end
 
 -- The number of opponents whose spec the game knows, 0 outside arena.
@@ -458,6 +464,7 @@ local function UpdateDecor(i)
     d.spec:SetShown(live)
     d.over:SetShown(live)
     if live then Dress(d, owner, i, preview) end
+    if CarrierPreview(i) then d.spec:Hide() end
 
     local hide = live and s.hideName == true
     local name = NameText(owner)
@@ -471,8 +478,8 @@ local function UpdateDecor(i)
 end
 
 -------------------------------------------------------------------------------
---  Carrier icon (battlegrounds): what they carry, green for the player's own
---  side and red for the enemy. In the spec icon's place, which is empty there.
+--  Carrier icon (battlegrounds): the flag or orb they carry. Team Color puts it
+--  on green for the player's own side and red for the enemy.
 -------------------------------------------------------------------------------
 local CARRIED_ART = {}
 do
@@ -495,7 +502,8 @@ local function UpdateCarrier(i)
     local unit = "arena" .. i
     local owner, icon = frames[unit], carrierIcons[i]
     local _, zone = IsInInstance()
-    if s.showCarrier == false or zone ~= "pvp" or InPreview(i) or not UnitExists(unit) then
+    local preview = CarrierPreview(i)
+    if not preview and (s.showCarrier == false or zone ~= "pvp" or InPreview(i) or not UnitExists(unit)) then
         if icon then icon:Hide() end
         return
     end
@@ -506,18 +514,26 @@ local function UpdateCarrier(i)
         carrierIcons[i] = icon
     end
     icon:SetFrameLevel(owner:GetFrameLevel() + 25)
-    if ns.UF_UnitAssistable(unit) then
-        icon.tex:SetColorTexture(0.10, 0.50, 0.18, 1)
+    local size = s.carrierSize
+    local boxed = s.carrierTeamColor == true
+    icon.tex:SetShown(boxed)
+    icon.look.border:SetShown(boxed)
+    if boxed then
+        if not preview and ns.UF_UnitAssistable(unit) then
+            icon.tex:SetColorTexture(0.10, 0.50, 0.18, 1)
+        else
+            icon.tex:SetColorTexture(0.65, 0.10, 0.10, 1)
+        end
+        StyleIcon(icon, icon.tex, nil, icon.look, size, true)
+        size = icon:GetHeight() * 0.9
     else
-        icon.tex:SetColorTexture(0.65, 0.10, 0.10, 1)
+        icon:SetSize(size, size)
     end
-    StyleIcon(icon, icon.tex, nil, icon.look, s.specSize, true)
-    AnchorIcon(icon, owner, s.specAnchor, s.specX, s.specY)
-    local kind = UnitPvpClassification(unit)
+    icon.art:SetSize(size, size)
+    AnchorIcon(icon, owner, s.carrierAnchor, s.carrierX, s.carrierY)
+    local kind = not preview and UnitPvpClassification(unit) or nil
     if issecretvalue(kind) then kind = nil end
     icon.art:SetAtlas(kind and CARRIED_ART[kind] or "nameplates-icon-flag-neutral")
-    local size = icon:GetHeight() * 0.9
-    icon.art:SetSize(size, size)
     icon:Show()
 end
 
@@ -684,6 +700,7 @@ end
 local function UpdatePreviewTrinkets()
     for i = 1, COUNT do
         local show = not IS_FOREVER and InPreview(i) and db.profile.arena.showTrinket ~= false
+            and not CarrierPreview(i)
         local owner = frames["arena" .. i]
         local icon = previewTrinkets[i]
         if not icon and show then
