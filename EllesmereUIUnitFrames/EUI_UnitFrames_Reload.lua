@@ -77,6 +77,7 @@ ReloadFramesBody = function()
     if InCombatLockdown() then
         return
     end
+    ns.UF_SyncArenaSettings()
 
     -- Normalize opacity values: old profiles stored 0-1 floats, new format is 0-100 integers
     do
@@ -324,7 +325,7 @@ ReloadFramesBody = function()
     end
 
     for unit, frame in pairs(frames) do
-        if type(unit) == "string" and unit:sub(1,1) ~= "_" and not unit:match("^boss%d$") then
+        if type(unit) == "string" and unit:sub(1,1) ~= "_" and not ns.UF_IsBossUnit(unit) then
             ToggleFrame(unit, frame)
         end
     end
@@ -339,6 +340,7 @@ ReloadFramesBody = function()
     for unit, frame in pairs(frames) do
         if type(unit) == "string" and unit:sub(1,1) ~= "_" and frame then
             local unitKey = unit:match("^boss%d$") and "boss" or unit
+            if unit:match("^arena%d$") then unitKey = "arena" end
             if enabled[unitKey] == false then
                 -- skip disabled frames
             else
@@ -367,6 +369,10 @@ ReloadFramesBody = function()
                             frame:SetPoint("TOPLEFT", prev, "TOPLEFT", 0, -bossSpacing)
                         end
                     end
+                end
+            elseif unitKey == "arena" then
+                if unit == "arena1" and not (EllesmereUI and EllesmereUI._unlockActive) then
+                    ns.UF_PositionArenaFrames()
                 end
             else
                 if not (EllesmereUI and EllesmereUI._unlockActive) then
@@ -728,8 +734,8 @@ ReloadFramesBody = function()
                         -- behind the "Show on Boss Frames" toggle (nil = on).
                         local absSettings = settings
                         local absStyle = settings.showPlayerAbsorb
-                        if unit and unit:match("^boss") then
-                            if db.profile.boss and db.profile.boss.showAbsorbs == false then
+                        if ns.UF_IsBossUnit(unit) then
+                            if settings.showAbsorbs == false then
                                 absStyle = nil
                             else
                                 absSettings = db.profile.target or settings
@@ -1331,7 +1337,7 @@ ReloadFramesBody = function()
                 UpdateBordersForScale(frame, unit)
                 ReparentBarsToClip(frame, ns.UF_PowerPos(settings), settings)
 
-            elseif unit:match("^boss%d$") then
+            elseif ns.UF_IsBossUnit(unit) then
                 local bPpPos = settings.powerPosition or "below"
                 local bPpIsAtt = (bPpPos == "below" or bPpPos == "above")
                 local powerHeight = bPpIsAtt and (settings.powerHeight or 6) or 0
@@ -1516,7 +1522,7 @@ ReloadFramesBody = function()
             end
 
             -- Determine if this is a mini frame that inherits border/texture/font
-            local isMiniFrame = (unit == "pet" or unit == "targettarget" or unit == "focustarget" or unit:match("^boss%d$"))
+            local isMiniFrame = (unit == "pet" or unit == "targettarget" or unit == "focustarget" or ns.UF_IsBossUnit(unit))
             local donorSettings = isMiniFrame and GetMiniDonorSettings(UnitToSettingsKey(unit)) or settings
 
             -- Apply health bar texture overlay (mini frames inherit the donor
@@ -1699,9 +1705,9 @@ ReloadFramesBody = function()
                 -- Boss frames paint from ns.UF_BossBorderSettings: the donor's
                 -- border until the boss Border Style leaves Inherit.
                 -- ns.UF_FrameBorderPad mirrors this apply for size matching: change the two together.
-                local boss = unit:match("^boss%d$")
+                local boss = ns.UF_IsBossUnit(unit)
                 local bsrc = donorSettings
-                if boss then bsrc = ns.UF_BossBorderSettings() end
+                if boss then bsrc = ns.UF_BossBorderSettings(UnitToSettingsKey(unit)) end
                 local bs = settings.borderSizeOverride or bsrc.borderSize or 1
                 local bc = bsrc.borderColor or { r = 0, g = 0, b = 0 }
                 local btex = bsrc.borderTexture or "solid"
@@ -1719,7 +1725,7 @@ ReloadFramesBody = function()
             -- Boss Hover/Target border: the border was just restyled to its normal
             -- color above, so re-apply the hover/target recolor (both default off,
             -- so this repaints the same normal color unless the user enabled one).
-            if unit:match("^boss%d$") then
+            if ns.UF_IsBossUnit(unit) then
                 local isT = UnitIsUnit(unit, "target")
                 frame._isTarget = (not issecretvalue(isT) and isT) and true or false
                 ns.ApplyBossBorderState(frame)
@@ -1779,7 +1785,7 @@ ReloadFramesBody = function()
                 -- CACHED offsets. Re-apply the size from boss settings (keeping the donor
                 -- typeface) and sync X/Y offsets + side layout so live boss frames update
                 -- on every cast-text option change.
-                if unit:match("^boss") then
+                if ns.UF_IsBossUnit(unit) then
                     local cb = frame.Castbar
                     if cb.Text then SetMiniFont(cb.Text, settings.castSpellNameSize or 11) end
                     if cb.Time then SetMiniFont(cb.Time, settings.castDurationSize or 10) end
@@ -1836,7 +1842,7 @@ ReloadFramesBody = function()
     --  for player, target, focus, and boss frames.  Uses oUF's EnableElement /
     --  DisableElement so the RAID_TARGET_UPDATE event is properly toggled.
     ---------------------------------------------------------------------------
-    local RAID_MARKER_UNITS = { "player", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5" }
+    local RAID_MARKER_UNITS = { "player", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3", "arena4", "arena5" }
     for _, rmUnit in ipairs(RAID_MARKER_UNITS) do
         local rmFrame = frames[rmUnit]
         local icon = rmFrame and rmFrame._raidMarkerIcon
@@ -1847,7 +1853,7 @@ ReloadFramesBody = function()
             local rmX      = (rmS and rmS.raidMarkerX)     or 0
             local rmY      = (rmS and rmS.raidMarkerY)     or 0
             local rmEnabled = rmS and rmS.raidMarkerEnabled
-            local isBoss = rmUnit:match("^boss%d$")
+            local isBoss = ns.UF_IsBossUnit(rmUnit)
             icon:SetSize(rmSize, rmSize)
             icon:ClearAllPoints()
             if isBoss then
@@ -1910,8 +1916,8 @@ ReloadFramesBody = function()
     for unit, frame in pairs(frames) do
         if type(unit) == "string" and type(frame) == "table" and frame.unifiedBorder then
             local isMini = (unit == "pet" or unit == "targettarget" or unit == "focustarget")
-            local isBoss = unit:match("^boss%d$") and true or false
-            local src = isBoss and ns.UF_BossBorderSettings()
+            local isBoss = ns.UF_IsBossUnit(unit)
+            local src = isBoss and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
                 or (isMini and GetMiniDonorSettings(unit)) or GetSettingsForUnit(unit)
             local us = GetSettingsForUnit(unit)
             if frame._euiBorderColorSource or (src and (src.borderClassColored or ns.UF_ClassificationBorderEnabled(src, unit)
@@ -2004,7 +2010,7 @@ ns.UF_PAD_KEYS = { "player", "target", "focus", "pet", "targettarget", "focustar
 -- looks (no EllesmereUI border), for the class resource bar and the boss
 -- stack. Reads settings only. Change together with the sweep.
 function ns.UF_FrameBorderPad(k)
-    if k == "classPower" or k == "boss" or ns.UF_Blizz() then return nil end
+    if k == "classPower" or k == "boss" or k == "arena" or ns.UF_Blizz() then return nil end
     local settings = GetSettingsForUnit(k)
     if not settings then return nil end
     local isMini = (k == "pet" or k == "targettarget" or k == "focustarget")

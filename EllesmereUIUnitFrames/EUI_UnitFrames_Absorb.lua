@@ -110,7 +110,7 @@ local DEF_HEAL_ABSORB_BAR_COLOR = { r = 200/255, g = 29/255, b = 29/255 }
 local GATE_ZONE_TEXT = { left = "LeftText", right = "RightText", center = "CenterText", extra = "ExtraText" }
 -- Unit token -> boss frame unit; each token is matched once.
 local IS_BOSS_UNIT = setmetatable({}, { __index = function(t, unit)
-    local isBoss = unit:match("^boss") ~= nil
+    local isBoss = ns.UF_IsBossUnit(unit)
     t[unit] = isBoss
     return isBoss
 end })
@@ -818,7 +818,7 @@ function ns.UF_MaxHpApply(frame, unitKey)
     if not (ab and ab._hpBar and db) then return end
     local s
     if IS_BOSS_UNIT[unitKey] then
-        local b = db.profile.boss
+        local b = GetSettingsForUnit(unitKey)
         if not (b and b.showAbsorbs == false) then s = db.profile.target end
     elseif ns.UF_MAXHP_UNITS[unitKey] then
         s = GetSettingsForUnit(unitKey)
@@ -922,8 +922,8 @@ function ns.UF_AbsorbGlowApply(frame, unit)
     local ab = hpe and hpe.damageAbsorb
     if not (ab and ab._forward) then return end
     local s
-    if unit and unit:match("^boss") then
-        if not (db.profile.boss and db.profile.boss.showAbsorbs == false) then s = db.profile.target end
+    if ns.UF_IsBossUnit(unit) then
+        if GetSettingsForUnit(unit).showAbsorbs ~= false then s = db.profile.target end
     else
         s = GetSettingsForUnit(unit)
     end
@@ -1326,7 +1326,7 @@ local function CreateAbsorbBar(frame, unit, settings)
             -- absorb cog (nil = enabled).
             local bossAbsorbOff
             if updUnit and IS_BOSS_UNIT[updUnit] then
-                bossAbsorbOff = db.profile.boss and db.profile.boss.showAbsorbs == false
+                bossAbsorbOff = s and s.showAbsorbs == false
                 s = db.profile.target or s
             end
             local ha = ab._healAbsorb

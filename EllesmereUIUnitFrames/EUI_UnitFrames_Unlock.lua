@@ -30,6 +30,7 @@ local function RegisterUFUnlockElements()
             player = "Player", target = "Target", focus = "Focus",
             pet = "Pet", targettarget = "Target of Target",
             focustarget = "Focus Target", boss = "Boss Frames",
+            arena = "Arena Frames",
             classPower = "Class Resource",
             playerCastbar = "Player Frame Mini Cast Bar",
             targetCastbar = "Target Cast Bar",
@@ -40,6 +41,11 @@ local function RegisterUFUnlockElements()
         local orderBase = 100
 
         local function Rebuild() ns.ReloadFrames() end
+
+        -- The frame a stacked mover stands for.
+        local function First(k)
+            return (k == "boss" and "boss1") or (k == "arena" and "arena1") or k
+        end
 
         -- Which frame's Visibility governs each mover: the minis follow their
         -- owner (ns.UF_MINI_OWNER), and so does a class resource bar unlocked
@@ -71,9 +77,8 @@ local function RegisterUFUnlockElements()
                     return ns.VisEffective(db.profile[MoverVisKey(key)]) == "never"
                 end,
                 getFrame = function(k)
-                    if k == "boss" then return frames["boss1"] end
                     if k == "classPower" then return frames._classPowerBar end
-                    return frames[k]
+                    return frames[First(k)]
                 end,
                 getSize = function(k)
                     if k == "classPower" then
@@ -86,11 +91,11 @@ local function RegisterUFUnlockElements()
                         end
                         return 120, 14
                     end
-                    local w, h = GetFrameDimensions((k == "boss") and "boss1" or k)
+                    local w, h = GetFrameDimensions(First(k))
                     -- Blizzard Style: sizes (and so size matches) are the
                     -- visible art, not the stock box's transparent padding.
                     if ns.UF_Blizz() then
-                        local l, r, t, b = ns.UF_BlizzVis((k == "boss") and frames.boss1 or frames[k])
+                        local l, r, t, b = ns.UF_BlizzVis(frames[First(k)])
                         if l then return w - l - r, h - t - b end
                     end
                     return w, h
@@ -99,12 +104,12 @@ local function RegisterUFUnlockElements()
                 -- for code that must never take the style's stock size for it.
                 getSettingSize = function(k)
                     if k == "classPower" then return nil end
-                    return GetFrameDimensions((k == "boss") and "boss1" or k, true)
+                    return GetFrameDimensions(First(k), true)
                 end,
                 -- Blizzard Style: the mover outlines the visible art.
                 getInsets = function(k)
                     if not ns.UF_Blizz() then return nil end
-                    return ns.UF_BlizzVis((k == "boss") and frames.boss1 or frames[k])
+                    return ns.UF_BlizzVis(frames[First(k)])
                 end,
                 -- Size matching: what a textured border draws outside the frame
                 -- (nil for a solid border, the stock looks, class resource, boss).
@@ -114,8 +119,8 @@ local function RegisterUFUnlockElements()
                 -- separate movable element like the player/target cast bars), so
                 -- the overlay grows down to wrap it. Other units return 0.
                 getBottomExtra = function(k)
-                    if k ~= "boss" then return 0 end
-                    local b = db.profile.boss
+                    if k ~= "boss" and k ~= "arena" then return 0 end
+                    local b = db.profile[k]
                     if b and b.showCastbar ~= false then return b.castbarHeight or 14 end
                     return 0
                 end,
@@ -131,7 +136,7 @@ local function RegisterUFUnlockElements()
                     if ns.UF_Blizz() then return end
                     if not EllesmereUI._unlockActive and not EllesmereUI._propagatingMatch
                        and not EllesmereUI._unlockLayerApplying then Rebuild(); return end
-                    local unit = (k == "boss") and "boss1" or k
+                    local unit = First(k)
                     local s = GetSettingsForUnit(unit)
                     if not s then return end
                     local oldW = s.frameWidth
@@ -173,7 +178,7 @@ local function RegisterUFUnlockElements()
                     if ns.UF_Blizz() then return end
                     if not EllesmereUI._unlockActive and not EllesmereUI._propagatingMatch
                        and not EllesmereUI._unlockLayerApplying then Rebuild(); return end
-                    local unit = (k == "boss") and "boss1" or k
+                    local unit = First(k)
                     local s = GetSettingsForUnit(unit)
                     if not s then return end
                     local powerPos = s.powerPosition or "below"
@@ -195,7 +200,9 @@ local function RegisterUFUnlockElements()
                 savePos = function(k, point, relPoint, x, y)
                     db.profile.positions[k] = { point = point, relPoint = relPoint, x = x, y = y }
                     if EllesmereUI._unlockActive then return end
-                    if k == "boss" then
+                    if k == "arena" then
+                        ns.UF_PositionArenaFrames()
+                    elseif k == "boss" then
                         local spacing = ns.UF_BossSpacing()
                         local bossStackDir = db.profile.boss and db.profile.boss.bossStackDirection or "down"
                         -- boss1 to UIParent; chain 2..5 from the previous boss.
@@ -261,7 +268,11 @@ local function RegisterUFUnlockElements()
                         end
                         return x, y
                     end
-                    if k == "boss" then
+                    if k == "arena" then
+                        if not (anchored and frames.arena1 and frames.arena1:GetLeft()) then
+                            ns.UF_PositionArenaFrames()
+                        end
+                    elseif k == "boss" then
                         local spacing = ns.UF_BossSpacing()
                         local bossStackDir = db.profile.boss and db.profile.boss.bossStackDirection or "down"
                         if frames.boss1 and not (anchored and frames.boss1:GetLeft()) then
@@ -322,6 +333,13 @@ local function RegisterUFUnlockElements()
             bossElem.noResize       = true   -- removes Width/Height Match + resize handles
             bossElem.noAnchorTarget = true   -- others cannot anchor to boss
             elements[#elements + 1] = bossElem
+        end
+
+        if frames.arena1 then
+            local arenaElem = MakeUFElement("arena", 8)
+            arenaElem.noResize       = true
+            arenaElem.noAnchorTarget = true
+            elements[#elements + 1] = arenaElem
         end
 
         -- Conditional elements. WoW Forever: the style that builds

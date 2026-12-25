@@ -636,6 +636,7 @@ EllesmereUI._ELEMENT_SETTINGS_MAP = {
     ["focustarget"]  = { module = "EllesmereUIUnitFrames",       page = "Mini Frames",   sectionName = "HEALTH BAR",       preSelectFn = EllesmereUI._SelectMiniUnit("focustarget"),  highlightText = "Bar Height" },
     -- Boss frames live on their own "Boss Frames" page (no unit dropdown).
     ["boss"]         = { module = "EllesmereUIUnitFrames",       page = "Boss Frames",   sectionName = "HEALTH BAR",       highlightText = "Bar Height" },
+    ["arena"]        = { module = "EllesmereUIUnitFrames",       page = "Arena Frames",  sectionName = "ARENA FRAMES" },
     ["classPower"]   = { module = "EllesmereUIUnitFrames",       page = "Main Frames",   sectionName = "CLASS RESOURCE",   preSelectFn = SelectUnitFrame("player"),                   highlightText = "Enable Class Resource" },
 
     -- Unit-frame cast bars (configured on the Main Frames page, CAST BAR section, per selected unit)

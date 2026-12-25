@@ -621,7 +621,7 @@ end
 function ns.UF_BlizzKind(unit)
     if not unit then return nil end
     if unit == "player" then return "player" end
-    if unit == "target" or unit == "focus" or unit:match("^boss%d$") then return "target" end
+    if unit == "target" or unit == "focus" or ns.UF_IsBossUnit(unit) then return "target" end
     if unit == "pet" and ns.UF_BLIZZ.pet then return "pet" end
     return "mini"
 end
@@ -1270,9 +1270,9 @@ function ns.UF_RefreshBlizzTargetArt(frame)
     if byc then
         -- A variant this client does not ship falls back a step (boss art to
         -- the elite frame, then the base art).
-        if unit and unit:match("^boss%d$") and ns.UF_ArtOK(byc.boss) then
+        if unit and ns.UF_IsBossUnit(unit) and ns.UF_ArtOK(byc.boss) then
             artName = byc.boss
-        elseif (boss or (unit and unit:match("^boss%d$"))) and ns.UF_ArtOK(byc.elite) then
+        elseif (boss or ns.UF_IsBossUnit(unit)) and ns.UF_ArtOK(byc.elite) then
             artName = byc.elite
         elseif extras and c and ns.UF_ArtOK(byc[c]) then
             artName = byc[c]
@@ -1890,6 +1890,7 @@ function ns.UF_ApplyBlizzardLayout(frame, unit)
     if prevScale ~= sc then
         frame:SetScale(sc)
         local posKey = unit:match("^boss%d$") and "boss" or unit
+        if unit:match("^arena%d$") then posKey = "boss" end
         if (posKey ~= "boss" or unit == "boss1")
            and not (EllesmereUI.IsUnlockAnchored and EllesmereUI.IsUnlockAnchored(posKey)) then
             ApplyFramePosition(frame, posKey)

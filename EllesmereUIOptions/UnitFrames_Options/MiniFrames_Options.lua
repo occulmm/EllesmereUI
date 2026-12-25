@@ -50,6 +50,9 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
     local TexBgRowCfg = env.TexBgRowCfg
     local _, h
     opts = opts or {}
+    -- The arena frames are built as boss frames; frameKey keeps who they are.
+    local frameKey = unitKey
+    if unitKey == "arena" then unitKey = "boss" end
     -- The power click targets belong to this build alone: an inactive frame
     -- returns before its POWER BAR section, so clear the ones a page built earlier left.
     parent._powerHeaderFrame, parent._powerHeightRow, parent._powerTextRow = nil, nil, nil
@@ -70,10 +73,10 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
     -- exists only for the EllesmereUI frame source, so the button explains
     -- itself while the frame is hidden (its enable toggle) or on Blizzard's frame.
     EllesmereUI.BuildSectionUnlockJump(displayHeader, {
-        key = unitKey,
-        disabled = function() return ns.GetUnitFrameSource(unitKey) ~= "eui" end,
+        key = frameKey,
+        disabled = function() return ns.GetUnitFrameSource(frameKey) ~= "eui" end,
         disabledTooltip = function()
-            if ns.VisUnitDisabled(db.profile, unitKey) then return MINI_ENABLE_LABELS[unitKey] end
+            if ns.VisUnitDisabled(db.profile, frameKey) then return MINI_ENABLE_LABELS[frameKey] end
             return "This option requires the EllesmereUI Frame Source."
         end })
     y = EllesmereUI.BlizzStyle.Note(parent, y, "unitframes")
@@ -87,8 +90,8 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
 
     -- If this unit isn't on the EllesmereUI frame, skip the (inapplicable)
     -- settings below and show a short notice instead.
-    if enableRow and ns.GetUnitFrameSource(unitKey) ~= "eui" then
-        y = BuildInactiveNotice(parent, y, ns.GetUnitFrameSource(unitKey))
+    if enableRow and ns.GetUnitFrameSource(frameKey) ~= "eui" then
+        y = BuildInactiveNotice(parent, y, ns.GetUnitFrameSource(frameKey))
         return y, displayHeader, nil, nil, nil, enableRowFrame
     end
 
@@ -160,7 +163,7 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
         do
             EllesmereUI.BuildInlineCog(barTexRow._leftRegion, {
                 title = "Texture Settings",
-                rows = { TexBgRowCfg(function() return settingsTable end, ReloadAndUpdate, unitKey) },
+                rows = { TexBgRowCfg(function() return settingsTable end, ReloadAndUpdate, unitKey, frameKey) },
             })
         end
 
@@ -240,7 +243,7 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
     -- while the style reads Inherit. Full pairs, so Strata | Dark Mode below
     -- stays the section's last row.
     if unitKey == "boss" then
-        y = y - ns.UF_BossFrameBorderRows(W, parent, y, settingsTable, ReloadAndUpdate)
+        y = y - ns.UF_BossFrameBorderRows(W, parent, y, settingsTable, ReloadAndUpdate, frameKey)
     end
 
     -- Dark Mode for this frame alone, as on the Main Frames page (unset follows the
@@ -423,8 +426,8 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
 
     -- Row 1: Bar Height + Bar Width
     local sizeRow
-    local mhDis, mhTip, mhRaw = EllesmereUI.MatchGuard(unitKey, "Height")
-    local mwDis, mwTip, mwRaw = EllesmereUI.MatchGuard(unitKey, "Width")
+    local mhDis, mhTip, mhRaw = EllesmereUI.MatchGuard(frameKey, "Height")
+    local mwDis, mwTip, mwRaw = EllesmereUI.MatchGuard(frameKey, "Width")
     local rightSlot
     -- Vertical Fill wants tall, narrow bars: the Vertical Fill toggle rebuilds the page.
     local vertFill = settingsTable.healthVerticalFill == true
@@ -1075,9 +1078,10 @@ local function BuildMiniTextAndSize(W, parent, y, settingsTable, unitKey, enable
     local textRow
     y, textRow = ns.UFO_BuildTextSlots(W, parent, y, {
         slots=textSlots, values=healthTextValues, contentOrder=textSlots[1].cfg.order,
-        unit=unitKey, page=unitKey == "boss" and "Boss Frames" or "Mini Frames",
+        unit=frameKey,
+        page=frameKey == "arena" and "Arena Frames" or unitKey == "boss" and "Boss Frames" or "Mini Frames",
         db=function() return settingsTable end,
-        liveDB=function() return db.profile[unitKey] end,
+        liveDB=function() return db.profile[frameKey] end,
         apply=ReloadAndUpdate,
     })
 
@@ -1471,6 +1475,8 @@ local function AttachPortraitSideCog(rgn, settingsTable, withArtStyle, unitKey)
     local env = ns._UFO_OptEnv
     local ReloadAndUpdate, UpdatePreview, classThemeSubOrder, classThemeSubValues = env.ReloadAndUpdate, env.UpdatePreview, env.classThemeSubOrder, env.classThemeSubValues
     local _, portraitShow
+    local frameKey = unitKey
+    if unitKey == "arena" then unitKey = "boss" end
     local rows = {
         { type="toggle", label="Portrait on Right",
           disabled=unitKey == "boss" and function() return settingsTable.portraitStyle == "barOverlay" end or nil,
@@ -1621,7 +1627,7 @@ local function AttachPortraitSideCog(rgn, settingsTable, withArtStyle, unitKey)
             set=function(v)
                 local function ApplyMirror()
                     settingsTable.portraitMirror = v or nil
-                    ns.UF_RefreshPortraitMirror(unitKey)
+                    ns.UF_RefreshPortraitMirror(frameKey)
                     UpdatePreview()
                 end
                 if v and not settingsTable.portraitMirror and settingsTable.portraitMode ~= "3d"
@@ -1630,7 +1636,7 @@ local function AttachPortraitSideCog(rgn, settingsTable, withArtStyle, unitKey)
                         ApplyMirror()
                         EllesmereUI:RefreshPage()
                     end, nil, { frame = rgn, after = function()
-                        ns.UF_RefreshPortraitMirror(unitKey); UpdatePreview()
+                        ns.UF_RefreshPortraitMirror(frameKey); UpdatePreview()
                     end }) then
                     if portraitShow and portraitShow._popupFrame then portraitShow._popupFrame:Hide() end
                     return
@@ -1641,7 +1647,7 @@ local function AttachPortraitSideCog(rgn, settingsTable, withArtStyle, unitKey)
             tooltip="Draws the border between the portrait and the bars.",
             disabled=function()
                 if unitKey == "boss" and settingsTable.portraitStyle == "barOverlay" then return true end
-                local donor = unitKey == "boss" and ns.UF_BossBorderSettings() or GetMiniDonorSettings(unitKey)
+                local donor = unitKey == "boss" and ns.UF_BossBorderSettings(frameKey) or GetMiniDonorSettings(unitKey)
                 return EllesmereUI.BlizzStyle.Get("unitframes") or (settingsTable.borderSizeOverride or donor.borderSize or 1) <= 0
                     or not EllesmereUI.GetBorderCompanion(donor.borderTexture or "solid", "sepV")
             end,
@@ -2023,7 +2029,10 @@ function ns.UFO_BuildPetOptions(W, parent, y)
     return abs(y)
 end
 
-function ns.UFO_BuildBossOptions(W, parent, y)
+-- key "arena": the same page over the arena frames' table. topSection(parent, y)
+-- draws the frames' own section under the preview button; a true second result
+-- ends the page there.
+function ns.UFO_BuildBossOptions(W, parent, y, key, topSection)
     local env = ns._UFO_OptEnv
     local AttachDebuffModeWarn, AttachFrameSourceCog, DebuffModeDropdownCfg, PP = env.AttachDebuffModeWarn, env.AttachFrameSourceCog, env.DebuffModeDropdownCfg, env.PP
     local HideExhaustionRow = env.HideExhaustionRow
@@ -2031,21 +2040,36 @@ function ns.UFO_BuildBossOptions(W, parent, y)
     local buffAnchorOrder, buffAnchorValues, buffGrowthOrder, buffGrowthValues = env.buffAnchorOrder, env.buffAnchorValues, env.buffGrowthOrder, env.buffGrowthValues
     local db = env.db
     local _, h
+    key = key or "boss"
+    local isArena = key == "arena"
+    local marks
+    if isArena then
+        -- "boss" reads and writes the arena table; everything else is the profile.
+        local real = db
+        db = { profile = setmetatable({}, {
+            __index = function(_, k) return real.profile[k == "boss" and "arena" or k] end,
+            __newindex = function(_, k, v) real.profile[k] = v end,
+        }) }
+    end
 
     -- Activate/Deactivate Boss Preview button (matches Party Mode's activate
     -- button, centered above the first section). Disabled while Boss Frames are
     -- off: the in-game preview rides on the real (now-disabled) boss frames and renders broken.
     local activateBtnFrame, activateBtnLbl, activateBtn
     local function PreviewLabel()
-        return ns._bossPreviewActive and EllesmereUI.L("Deactivate Boss Preview") or EllesmereUI.L("Activate Boss Preview")
+        local on = ns._bossPreviewActive and (ns._previewKind or "boss") == key
+        if isArena then
+            return on and EllesmereUI.L("Deactivate Arena Preview") or EllesmereUI.L("Activate Arena Preview")
+        end
+        return on and EllesmereUI.L("Deactivate Boss Preview") or EllesmereUI.L("Activate Boss Preview")
     end
     local function BossFramesDisabled()
-        return ns.GetUnitFrameSource("boss") ~= "eui"
+        return ns.GetUnitFrameSource(key) ~= "eui" or (isArena and not (ns.frames and ns.frames.arena1))
     end
     activateBtnFrame, h = W:WideButton(parent, PreviewLabel(), y, function()
         if BossFramesDisabled() then return end
         if not ns.SetBossPreview then return end
-        ns.SetBossPreview(not ns._bossPreviewActive)
+        ns.SetBossPreview(not (ns._bossPreviewActive and (ns._previewKind or "boss") == key), key)
         if activateBtnLbl then activateBtnLbl:SetText(PreviewLabel()) end
     end);  y = y - h
     do
@@ -2081,13 +2105,38 @@ function ns.UFO_BuildBossOptions(W, parent, y)
     UpdateActivateBtn()
     EllesmereUI.RegisterWidgetRefresh(UpdateActivateBtn)
 
+    if topSection then
+        local stop
+        y, stop = topSection(parent, y)
+        if stop then return abs(y) end
+    end
+
     -- Rows exposed as upvalues so the click-to-scroll targets (below) can point at
     -- them. growthRow holds Show Cast Icon + Cast Bar Height after the swap;
     -- simpleRow/simpleBuffRow/bossAuraRow + bossAuraHeader are the Buffs and Debuffs section rows.
     local portraitRow, growthRow, simpleRow, simpleBuffRow, bossAuraRow, bossAuraHeader, bossCastHeader, castMainRow
+    local function PortraitCfg()
+        return EllesmereUI.BlizzStyle.Gate("unitframes", { type="toggle", text="Show Portrait",
+              getValue=function() return EllesmereUI.BlizzStyle.Get("unitframes") or db.profile.boss.showPortrait ~= false end,
+              setValue=function(v)
+                db.profile.boss.showPortrait = v
+                ReloadAndUpdate()
+                EllesmereUI:RefreshPage()
+              end })
+    end
+    local function StackCfg()
+        return { type="dropdown", text="Stack Direction", values={ up="Up", down="Down" }, order={ "up", "down" },
+                  getValue=function() return db.profile.boss.bossStackDirection or "down" end,
+                  setValue=function(v) db.profile.boss.bossStackDirection = v; ReloadAndUpdate() end }
+    end
     local function enableRow(Ww, pp, yy)
-        local isEUI = ns.GetUnitFrameSource("boss") == "eui"
+        local isEUI = ns.GetUnitFrameSource(key) == "eui"
         local eh
+        if isArena then
+            portraitRow, eh = Ww:DualRow(pp, yy, StackCfg(), PortraitCfg())
+            AttachPortraitSideCog(portraitRow._rightRegion, db.profile.boss, false, key)
+            return portraitRow, eh
+        end
         portraitRow, eh = Ww:DualRow(pp, yy,
             { type="toggle", text="Enable Boss Frames", undoReload=true,
               getValue=function() return db.profile.enabledFrames.boss ~= false end,
@@ -2106,13 +2155,7 @@ function ns.UFO_BuildBossOptions(W, parent, y)
                 EllesmereUI:RefreshPage(true)
                 PromptReloadIfUnspawned({ "boss" })
               end },
-            isEUI and EllesmereUI.BlizzStyle.Gate("unitframes", { type="toggle", text="Show Portrait",
-              getValue=function() return EllesmereUI.BlizzStyle.Get("unitframes") or db.profile.boss.showPortrait ~= false end,
-              setValue=function(v)
-                db.profile.boss.showPortrait = v
-                ReloadAndUpdate()
-                EllesmereUI:RefreshPage()
-              end }) or { type="label", text="" })
+            isEUI and PortraitCfg() or { type="label", text="" })
         if isEUI then
             AttachPortraitSideCog(portraitRow._rightRegion, db.profile.boss, false, "boss")
         end
@@ -2128,9 +2171,7 @@ function ns.UFO_BuildBossOptions(W, parent, y)
         local total = eh
         if isEUI then
             local castRow, ch = Ww:DualRow(pp, yy - eh,
-                { type="dropdown", text="Stack Direction", values={ up="Up", down="Down" }, order={ "up", "down" },
-                  getValue=function() return db.profile.boss.bossStackDirection or "down" end,
-                  setValue=function(v) db.profile.boss.bossStackDirection = v; ReloadAndUpdate() end },
+                StackCfg(),
                 -- Top-to-top step; Stack Direction sets the side, so no negatives.
                 { type="slider", pixel=true, text="Vertical Spacing", min=0, max=200, step=1,
                   getValue=function() return math.abs(db.profile.bossSpacing or 80) end,
@@ -2886,12 +2927,12 @@ function ns.UFO_BuildBossOptions(W, parent, y)
                     local p = db.profile.boss
                     return ns.GetBossSimpleBuffMode(p) == "none" and not p.showBuffs
                 end
-                bossFilterRightSlot = { type="dropdown", text="Boss Buff Filter",
+                bossFilterRightSlot = { type="dropdown", text=isArena and "Arena Buff Filter" or "Boss Buff Filter",
                   disabled=buffFilterOff, disabledTooltip="Buffs", requireState="displayed",
                   values={ __placeholder="..." }, order={ "__placeholder" },
                   getValue=function() return "__placeholder" end, setValue=function() end }
             filterRow, hh = Ww:DualRow(pp, yy,
-                DebuffModeDropdownCfg("Boss Debuff Filter", "boss", BossS, ReloadAndUpdate,
+                DebuffModeDropdownCfg(isArena and "Arena Debuff Filter" or "Boss Debuff Filter", key, BossS, ReloadAndUpdate,
                   { disabled=filterOff, disabledTooltip="Debuffs", requireState="displayed" }),
                 bossFilterRightSlot);  yy = yy - hh
             do
@@ -3033,7 +3074,7 @@ function ns.UFO_BuildBossOptions(W, parent, y)
             { type="slider", text="Out of Range Alpha", min=10, max=100, step=1,
               tooltip="Fades the frame when out of range of your spells.",
               getValue=function() return math.floor(((db.profile.boss.oorAlpha or 0.4) * 100) + 0.5) end,
-              setValue=function(v) db.profile.boss.oorAlpha = v / 100 end },
+              setValue=function(v) db.profile.boss.oorAlpha = v / 100; ns.UF_SyncArenaSettings() end },
             { type="toggle", text="Spell Target",
               tooltip = "Shows who the boss is casting on.",
               getValue=function() return db.profile.boss.showCastTarget == true end,
@@ -3427,11 +3468,22 @@ function ns.UFO_BuildBossOptions(W, parent, y)
         return yy
     end
 
+    if isArena then
+        -- Notes where each section starts, for the sync overlays.
+        marks = {}
+        local base = W
+        W = setmetatable({ SectionHeader = function(_, p, title, yy, tooltip)
+            marks[#marks + 1] = { title = title, y = yy }
+            return base:SectionHeader(p, title, yy, tooltip)
+        end }, { __index = base })
+    end
     local displayHeader, sizeRow, textHeader, textRow
-    y, displayHeader, sizeRow, textHeader, textRow = BuildMiniTextAndSize(W, parent, y, db.profile.boss, "boss", enableRow, bossAfterSize, { hasPowerBar = true, afterPowerRow = function(Ww, pp, yy)
+    y, displayHeader, sizeRow, textHeader, textRow = BuildMiniTextAndSize(W, parent, y, db.profile.boss, key, enableRow, bossAfterSize, { hasPowerBar = true, afterPowerRow = function(Ww, pp, yy)
         yy = bossCastBar(Ww, pp, yy)
         return bossIndicators(Ww, pp, yy)
     end })
+
+    if marks then ns.UFO_ArenaSyncOverlays(parent, marks, y) end
 
     -- Store click targets for hover highlight system
     parent._ufClickTargets = {

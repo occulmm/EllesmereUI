@@ -1506,6 +1506,58 @@ local defaults = {
         dispelColorBleed   = { r = 0.75,  g = 0.15,  b = 0.15 },
     }
 }
+
+-- Arena frames (off by default). The keys below are arena's own; the rest of
+-- the table mirrors the boss frames' settings, section by section, until a
+-- section is taken out of sync (arena.bossSync, EUI_UnitFrames_Arena.lua).
+defaults.profile.arena = {
+    enabled = false,
+    stackSpacing = 80,
+    showTrinket = true,
+    trinketAnchor = "right",
+    trinketSize = 34,
+    trinketTextSize = 14,
+    trinketX = 0,
+    trinketY = 0,
+    trinketBorder = true,
+    maxBuffs = 3,
+    maxDebuffs = 4,
+    showSpec = true,
+    showRole = true,
+    specAnchor = "left",
+    specSize = 34,
+    specX = 0,
+    specY = 0,
+    roleStyle = "modern",
+    roleAnchor = "topleft",
+    roleSize = 16,
+    roleX = 0,
+    roleY = 0,
+    specText = "none",
+    specTextAnchor = "center",
+    specTextSize = 12,
+    specTextX = 0,
+    specTextY = 0,
+    hideName = false,
+    roleShowTank = true,
+    roleShowHealer = true,
+    roleShowDPS = true,
+    showCC = false,
+    ccAnchor = "center",
+    ccSize = 34,
+    ccX = 0,
+    ccY = 0,
+    showDR = false,
+    drAnchor = "bottom",
+    drStacked = false,
+    drSize = 24,
+    drX = 0,
+    drY = 0,
+    healerPowerOnly = false,
+}
+ns.UF_ARENA_OWN = { bossSync = true, buffDispelBorder = true }
+for k in pairs(defaults.profile.arena) do ns.UF_ARENA_OWN[k] = true end
+defaults.profile.positions.arena = { point = "CENTER", relPoint = "CENTER", x = 500, y = 150 }
 local frames = {}
 local SpecHasClassPower  -- forward declaration; defined after CLASS_POWER_TYPES
 
@@ -1705,10 +1757,17 @@ ns.healthBarTextures = healthBarTextures
 ns.healthBarTextureOrder = healthBarTextureOrder
 ns.healthBarTextureNames = healthBarTextureNames
 
+-- Units drawn the boss frame way: boss1-5 and the arena enemies.
+ns.UF_BOSS_STYLE_UNITS = { "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3", "arena4", "arena5" }
+function ns.UF_IsBossUnit(unit)
+    return unit ~= nil and (unit:match("^boss%d$") or unit:match("^arena%d$")) ~= nil
+end
+
 -- Map a unit ID ("player", "boss1", "targettarget", ...) to its db.profile key.
 local function UnitToSettingsKey(unit)
     if not unit then return nil end
     if unit:match("^boss%d$") then return "boss" end
+    if unit:match("^arena%d$") then return "arena" end
     if unit == "pet" then return "pet" end
     if db.profile[unit] then return unit end
     return nil
@@ -1782,7 +1841,7 @@ end
 -------------------------------------------------------------------------------
 do
     local TexM  -- the stock methods, captured from the first background swapped
-    local MINI = { targettarget = true, focustarget = true, pet = true, boss = true }
+    local MINI = { targettarget = true, focustarget = true, pet = true, boss = true, arena = true }
 
     -- A mini frame follows its donor while its Bar Texture is Inherit.
     function ns.UF_TexBgOn(unitKey)
@@ -3042,6 +3101,7 @@ local unitSettingsKey = {
     player = "player", target = "target", targettarget = "targettarget",
     pet = "pet", focus = "focus", focustarget = "focustarget",
     boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
+    arena1 = "arena", arena2 = "arena", arena3 = "arena", arena4 = "arena", arena5 = "arena",
 }
 local function GetSettingsForUnit(unit)
     local p = db.profile
@@ -3076,6 +3136,7 @@ end
 
 function ns.GetUnitFrameSource(unit)
     if not db or not db.profile then return "eui" end
+    if unit == "arena" then return db.profile.arena.enabled and "eui" or "hidden" end
     if ns.VisUnitDisabled(db.profile, unit) then return "hidden" end
     local fs = db.profile.frameSource and db.profile.frameSource[unit]
     if fs == "blizzard" then

@@ -131,6 +131,7 @@ ResourceBars_Options\MirrorTimerPage_Options.lua
 EUI_ResourceBars_Options.lua
 UnitFrames_Options\TextSlots_Options.lua
 UnitFrames_Options\MiniFrames_Options.lua
+UnitFrames_Options\ArenaFrames_Options.lua
 UnitFrames_Options\SharedAppearance_Options.lua
 UnitFrames_Options\SharedBars_Options.lua
 UnitFrames_Options\SharedCastAuras_Options.lua

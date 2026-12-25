@@ -85,9 +85,10 @@ end
 -- The settings whose border keys paint the boss frames' unified border (and
 -- its normal color between hover / target recolors): the boss table's own
 -- once its Border Style leaves "Inherit (Main Frames)" (borderCustom), else the
--- mini frame donor's. Boss1-5 share the one boss table.
-function ns.UF_BossBorderSettings()
-    local s = db.profile.boss
+-- mini frame donor's. Boss1-5 share the one boss table. key "arena": the
+-- arena frames' table.
+function ns.UF_BossBorderSettings(key)
+    local s = db.profile[key or "boss"]
     if s and s.borderCustom == true then return s end
     return GetMiniDonorSettings()
 end
@@ -601,7 +602,7 @@ local function UpdateBordersForScale(frame, unit)
     -- 1) Main frame border textures.
     if frame.unifiedBorder then
         local key = UnitToSettingsKey(unit)
-        local source = key == "boss" and ns.UF_BossBorderSettings()
+        local source = (key == "boss" or key == "arena") and ns.UF_BossBorderSettings(key)
             or (MINI_BORDER_KEYS[key] and GetMiniDonorSettings(key)) or settings
         local borderSize = settings.borderSizeOverride or source.borderSize or 1
         local bc = source.borderColor or { r = 0, g = 0, b = 0 }
@@ -808,9 +809,10 @@ local function UpdateBordersForScale(frame, unit)
     if settings.portraitSeparator or frame._portraitSeparator then
         ns.UpdatePortraitSeparator(frame, frame.Portrait and frame.Portrait.backdrop,
             settings, effectiveSide, showPortrait and isAttached, ns.UF_Blizz(), nil,
-            unit:match("^boss%d$") and ns.UF_BossBorderSettings()
+            ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
                 or (unit == "targettarget" and GetMiniDonorSettings(unit) or nil))
     end
+    if settings.healerPowerOnly then ns.UF_ArenaHealerPowerLayout(frame, settings) end
 end
 
 -- All sizing is width/height based; positioning is owned by Unlock Mode.
@@ -864,7 +866,7 @@ local function GetFrameDimensions(unit, settingsOnly)
         local barH = settings.healthHeight + miniPowerH
         local w = showPortrait and (barH + settings.frameWidth) or settings.frameWidth
         return snap(w), snap(barH)
-    elseif unit:match("^boss") then
+    elseif ns.UF_IsBossUnit(unit) then
         local pH = powerIsAtt and (settings.powerHeight or 6) or 0
         local barH = settings.healthHeight + pH
         local adjPH = barH + pSizeAdj

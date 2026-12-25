@@ -196,7 +196,7 @@ end
 --  domain, so range is measured against a known spell instead: a harm spell for
 --  attackable bosses (all specs, first known spell in the class chain wins), or
 --  the class baseline heal for friendly bosses (healer specs only). Whole-frame
---  alpha follows db.profile.boss.oorAlpha; 100% means no fade and the check
+--  alpha follows the frame's own oorAlpha; 100% means no fade and the check
 --  short-circuits. The ticker exists only while a boss frame is shown.
 --  (do-block: no persistent file-level locals.)
 -------------------------------------------------------------------------------
@@ -258,7 +258,7 @@ do
 
     local function TickOne(f, unit)
         if not db then return end
-        local oor = (db.profile.boss and db.profile.boss.oorAlpha) or 0.4
+        local oor = I.GetSettingsForUnit(unit).oorAlpha or 0.4
         if oor >= 1 or not UnitExists(unit) then
             ResetBossAlpha(f)
             return
@@ -289,9 +289,10 @@ do
     end
 
     local function Tick()
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
-            if f and f:IsVisible() then TickOne(f, "boss" .. i) end
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
+            if f and f:IsVisible() then TickOne(f, unit) end
         end
     end
 
@@ -307,12 +308,12 @@ do
 
     local hooked = false
     local function InstallHooks()
-        if hooked or not frames["boss1"] then return end
+        if hooked or not (frames["boss1"] or frames["arena1"]) then return end
         hooked = true
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
             if f then
-                local unit = "boss" .. i
                 if f:IsVisible() then visCount = visCount + 1 end
                 f:HookScript("OnShow", function(self)
                     visCount = visCount + 1
