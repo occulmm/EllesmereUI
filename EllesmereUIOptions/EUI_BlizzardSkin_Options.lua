@@ -1291,7 +1291,7 @@ initFrame:SetScript("OnEvent", function(self)
         -- queue pair moves up a slot.
         local widgetCfg =
             { type="toggle", text="Reskin Widget Bars", undoReload=true,
-              tooltip="Covers event objective and nameplate bars.",
+              tooltip="Covers event objective, nameplate and battleground capture bars.",
               getValue=function()
                   return not EllesmereUIDB or EllesmereUIDB.reskinWidgetBars ~= false
               end,
