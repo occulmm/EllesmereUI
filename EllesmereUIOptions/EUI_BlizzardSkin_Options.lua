@@ -1516,7 +1516,8 @@ initFrame:SetScript("OnEvent", function(self)
         else
             hudRow, h = W:DualRow(parent, y, widgetCfg, queueCfg);  y = y - h
             queueRow, h = W:DualRow(parent, y, timerCfg, timerBarsCfg);  y = y - h
-            _, h = W:DualRow(parent, y, vehicleLeaveCfg, ghostCfg);  y = y - h
+            _, h = W:DualRow(parent, y, vehicleLeaveCfg, locCfg);  y = y - h
+            _, h = W:DualRow(parent, y, ghostCfg, EllesmereUI.BlankRowCfg());  y = y - h
             widgetRgn = hudRow and hudRow._leftRegion
             queueRgn = hudRow and hudRow._rightRegion
             timerRgn = queueRow and queueRow._leftRegion
