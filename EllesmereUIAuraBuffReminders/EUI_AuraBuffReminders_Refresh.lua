@@ -2512,11 +2512,14 @@ function EABR.FvStandDown(keepSleepProgress)
     end
 end
 
--- On a taxi: takeoff's mark (Lifecycle), or UnitOnTaxi after a login mid-flight;
--- marking it here lets landing's PLAYER_CONTROL_GAINED refresh either way.
+-- On a taxi: UnitOnTaxi, or takeoff's mark before it reads true (Lifecycle).
+-- Seeing it marks the flight "air", so a login mid-flight also gets landing's refresh.
 local function OnTaxi()
-    if UnitOnTaxi("player") then EABR._onTaxi = true end
-    return EABR._onTaxi
+    if UnitOnTaxi("player") then
+        if EABR._onTaxi ~= "air" and EABR.TaxiMark then EABR.TaxiMark("air") end
+        return true
+    end
+    return EABR._onTaxi == "takeoff"
 end
 
 local function SyncSleepProgress()
@@ -2694,9 +2697,9 @@ local function Refresh()
             local petLabel = "Pet"
             local warlockEnforcedPets
             if playerClass == "HUNTER" then
-                local spec = GetSpecialization and GetSpecialization()
+                local spec = not EllesmereUI.IS_FOREVER and C_SpecializationInfo.GetSpecialization()
                 if spec then
-                    local sid = GetSpecializationInfo(spec)
+                    local sid = C_SpecializationInfo.GetSpecializationInfo(spec)
                     if sid == 254 and not Known(1223323) then suppress = true end
                 end
             elseif playerClass == "WARLOCK" then

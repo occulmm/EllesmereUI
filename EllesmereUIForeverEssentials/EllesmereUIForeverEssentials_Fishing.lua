@@ -145,7 +145,7 @@ local function ResolveFishing()
     fishingID, fishingName = nil, nil
     for i = 1, #FISHING_SPELLS do
         local id = FISHING_SPELLS[i]
-        if IsPlayerSpell(id) then
+        if C_SpellBook.IsSpellKnown(id) then
             fishingID, fishingName = id, C_Spell.GetSpellName(id)
             return
         end
@@ -332,7 +332,7 @@ local function UpdateCastButton(viaClick)
             return
         end
     end
-    if PoleInHand() and not GetWeaponEnchantInfo() and F.Get("noLure") ~= (viaClick and "click" or "key") then
+    if PoleInHand() and not C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND) and F.Get("noLure") ~= (viaClick and "click" or "key") then
         local lure = BestLure()
         if lure then
             castButton:SetAttribute("type", "macro")

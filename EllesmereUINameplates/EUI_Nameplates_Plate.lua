@@ -762,6 +762,7 @@ function NameplateFrame:AddCustomText(ca, slotKey, slot)
     if not e then e = {}; cu[n] = e end
     e.fs, e.slot, e.c = fs, slotKey, c
     e.tick = (c.reads.hp or c.reads.abs) and true or false
+    e.classification = c.has.classification or c.has["classification:abbr"] or false
     e.tgt = c.reads.tgt and true or false
     -- The health tick's target refresh skips what its own tick paint just wrote.
     e.tgtOnly = e.tgt and not e.tick
@@ -997,6 +998,15 @@ function NameplateFrame:CheckWaitingAuras()
     if ns.DebuffColors_Attach then ns.DebuffColors_Attach(self, unit) end
 end
 
+-- The game keeps a dead mob's nameplate up while it is your interact target:
+-- our empty bar hides there, what others hang on the nameplate stays.
+function NameplateFrame:HideOnCorpse()
+    local unit = self.unit
+    if not unit or not UnitIsDeadOrGhost(unit) or UnitIsPlayer(unit) then return end
+    if C_NamePlate.GetNamePlateForUnit("softinteract") ~= self.nameplate then return end
+    self._corpseHidden = true
+    self:Hide()
+end
 function NameplateFrame:SetUnit(unit, nameplate)
     -- A settings pass running this again on a live plate (ns.RefreshAllSettings) keeps a
     -- bound plate bound; only an add or a waiting plate asks AurasWait.
@@ -1008,6 +1018,8 @@ function NameplateFrame:SetUnit(unit, nameplate)
     self:SetPoint("CENTER", nameplate, "CENTER", 0, GetHitboxYShift())
     self:SetFrameLevel(nameplate:GetFrameLevel() + 1)
     self:Show()
+    self._corpseHidden = nil
+    self:HideOnCorpse()
     -- Recycled/fresh plate: forget any prior eased scale so the first ApplyScale snaps instead of growing in from a stale one.
     self._curScale = nil
     ns._scaleAnim[self] = nil

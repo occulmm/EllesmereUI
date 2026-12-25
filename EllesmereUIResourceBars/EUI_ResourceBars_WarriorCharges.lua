@@ -53,9 +53,9 @@ function ns.WC_EngineOn(powerKey)
     return (ewc and ewc.EngineOn("erb", powerKey)) or false
 end
 
-function ns.WC_Recolor(powerKey, r, g, b, a)
+function ns.WC_Recolor(powerKey, r, g, b, a, gdir, er, eg, eb)
     local ewc = _G._EWC
-    if ewc then ewc.Recolor("erb", powerKey, r, g, b, a) end
+    if ewc then ewc.Recolor("erb", powerKey, r, g, b, a, gdir, er, eg, eb) end
 end
 
 -- Threshold/band inputs, handed raw each paint pass; the core change-gates
@@ -67,6 +67,24 @@ function ns.WC_Thresholds(powerKey, mode, count, r, g, b, a,
         ewc.Thresholds("erb", powerKey, mode, count, r, g, b, a,
             bandOn, bands, bandReverse, reverse)
     end
+end
+
+-- Border on individual pips: the legacy pips' border, on one engine cell.
+local function StyleCell(cell, sp)
+    local border = cell._border
+    if not border then
+        border = ns._internals.MakePixelBorder(cell, 0, 0, 0, 1, 1)
+        cell._border = border
+    end
+    local r, g, b, a = ns.ERB_BorderRGBA(sp)
+    border:ApplyStyle(sp.borderSize, r, g, b, a,
+        sp.borderTexture, sp.borderTextureOffset, sp.borderTextureOffsetY,
+        sp.borderTextureShiftX, sp.borderTextureShiftY, "resourcebars", sp.borderSize,
+        EllesmereUI.BorderPx(sp.borderSizePx, sp.borderSize, sp.borderTexture))
+    ns.ERB_BorderGradient(border._frame, sp, r, g, b, a)
+    EllesmereUI.RoundCorners(cell, (not ns.ERB_BarsBlizz() and sp.cornerRadius) or 0, {
+        style = sp.borderTexture or "solid", border = border._frame, corners = sp.cornerMask,
+    })
 end
 
 -- Called from BuildBars with the resolved secondary build in hand (race-free:
@@ -94,10 +112,16 @@ function ns.WC_Sync(frame, sp, powerKey, gen)
     -- proxy, so without this strip the empty portion fell through to the
     -- near-black _barBg and dark mode lost all deduction contrast.
     local ebR, ebG, ebB, ebA = 0.1, 0.1, 0.1, 0.5
+    local emptyAt
     local ERB2 = ns.ERB
     if ERB2 and ERB2.PipBgColor then
         -- Background on individual pips hides the full-bar backdrop: composite.
-        ebR, ebG, ebB, ebA = ERB2.PipBgColor(sp, ns.ERB_PipBgOn(sp, false))
+        local pipBg = ns.ERB_PipBgOn(sp, false)
+        ebR, ebG, ebB, ebA = ERB2.PipBgColor(sp, pipBg)
+        -- The background Gradient, stepped per cell where the empties carry it.
+        if sp.barBgGradientEnabled and not sp.darkTheme and (pipBg or (sp.fillOpacity or 100) < 100) then
+            emptyAt = function(t) return ERB2.PipBgColor(sp, pipBg, t) end
+        end
     end
     local wantText = sp.showText and true or false
     if wantText and _G._ERB_TextHiddenByForm and ns.ERB and ns.ERB.db
@@ -114,7 +138,11 @@ function ns.WC_Sync(frame, sp, powerKey, gen)
         gapColorEnabled = sp.gapColorEnabled,
         gapR = sp.gapR, gapG = sp.gapG, gapB = sp.gapB, gapA = sp.gapA,
         darkTheme = sp.darkTheme,
-        sep = { empty = { r = ebR, g = ebG, b = ebB, a = ebA } },
+        sep = {
+            empty = { r = ebR, g = ebG, b = ebB, a = ebA },
+            emptyAt = emptyAt,
+            styleCell = sp.borderOnPips and function(cell) StyleCell(cell, sp) end or nil,
+        },
         barBgR = sp.barBgR, barBgG = sp.barBgG, barBgB = sp.barBgB, barBgA = sp.barBgA,
         noTicks = noTicks,
         full = bs and bs.buffStacksFullColor and {

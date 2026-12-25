@@ -384,9 +384,12 @@ function EAB:FinishSetup()
                         StopFade(frame, s._savedBarAlpha or 1)
                         if key == "MainBar" then SyncPagingAlpha(s._savedBarAlpha or 1) end
                     else
+                        -- Resting alpha, not 0: an Always override keeps the bar shown.
+                        local resting = EAB_VTABLE.Hover.RestingAlpha(key, s)
                         if state then state.isHovered = false; state.fadeDir = "out" end
-                        StopFade(frame, 0)
-                        if key == "MainBar" then SyncPagingAlpha(0) end
+                        StopFade(frame, resting)
+                        if key == "MainBar" then SyncPagingAlpha(resting) end
+                        EAB_VTABLE.Hover.RefreshCustomFadeBar(key, false, true)
                     end
                 end
             end
@@ -748,10 +751,11 @@ function EAB:FinishSetup()
                     if s.mouseoverEnabled and not info.noManagedVisibility
                        and not EAB_VTABLE.Hover.SpellbookHolds(key) then
                         if not (state and state.isHovered) then
+                            local resting = EAB_VTABLE.Hover.RestingAlpha(key, s)
                             StopFade(frame)
-                            FadeTo(frame, 0, s.mouseoverSpeed or 0.15)
+                            FadeTo(frame, resting, s.mouseoverSpeed or 0.15)
                             if state then state.fadeDir = "out" end
-                            if key == "MainBar" then SyncPagingAlpha(0) end
+                            if key == "MainBar" then SyncPagingAlpha(resting) end
                         end
                     end
                 end
@@ -1296,7 +1300,7 @@ function EAB:FinishSetup()
     local asbSlotFilled = {}
     self:RegisterEvent("ACTIONBAR_SLOT_CHANGED", function(_, _, slot)
         if slot and slot ~= 0 then
-            local filled = HasAction(slot) and true or false
+            local filled = C_ActionBar.HasAction(slot) and true or false
             if asbSlotFilled[slot] == filled then return end
             asbSlotFilled[slot] = filled
         end

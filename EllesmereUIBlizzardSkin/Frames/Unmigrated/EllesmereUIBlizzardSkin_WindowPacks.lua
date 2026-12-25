@@ -15860,6 +15860,7 @@ ApplyLootBorder = function(f)
         -- of the atlas edge (a style that rounds; WSkin.RoundShell, nothing
         -- while unset). The window border is handed in by the engine.
         if ring then
+            ring:SetAllPoints(d.shellRect)
             d.roundBorder, d.roundStyle, d.roundFromWindow = ring, db.lootWindowBorderTexture, nil
             WSkin.RoundShell(f)
         end
@@ -15912,11 +15913,44 @@ local function PaintForeverLootIcon(row, item, icon, pp, data)
     end
 end
 
+-- Slots already empty when the window opened are blank rows in Blizzard's list: the loot moves
+-- up over them and our art and the mouse area end below it. Every run sets all of it, absolute.
+local LOOT_ROW_STEP = 48  -- Blizzard's 46px row and 2px spacing
+local lootShell = {}
+local function FitLootRows(f)
+    local box = f.ScrollBox
+    local rows, scrolls = box:GetFrames(), box:HasScrollableExtent()
+    local fit = f:IsShown() and not f.isInEditMode and not scrolls and WSkin.GetStyle("loot") ~= "off"
+        and not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled())
+    local blanks, place = 0, 0
+    for i, row in ipairs(rows) do
+        -- By the row's template: a slot looted since reads type None too.
+        local blank = fit and not row.Item
+        if blank then blanks = blanks + 1 end
+        if not scrolls then
+            local y = -LOOT_ROW_STEP * (blank and i - 1 or place)
+            row:SetPoint("TOPLEFT", box.ScrollTarget, "TOPLEFT", 0, y)
+            row:SetPoint("TOPRIGHT", box.ScrollTarget, "TOPRIGHT", 0, y)
+        end
+        if not blank then place = place + 1 end
+    end
+    -- Nothing but blanks keeps one, as Blizzard's empty loot window does.
+    if blanks > 0 and blanks == #rows then blanks = blanks - 1 end
+    local hidden = blanks * LOOT_ROW_STEP
+    lootShell.rect:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, hidden)
+    f:SetHitRectInsets(0, 0, 0, hidden)
+    box:SetHitRectInsets(0, 0, 0, hidden)
+end
+
 local function Skin_Loot()
     local f = _G.LootFrame
     if not f or (forever and f:IsForbidden()) then return end
     lootSkinned = true
-    WSkin.Shell("loot", f)
+    if not lootShell.rect then
+        lootShell.rect = CreateFrame("Frame", nil, f)
+        lootShell.rect:SetAllPoints(f)
+    end
+    WSkin.Shell("loot", f, lootShell)
     WSkin.RemovePortrait(f)
     WSkin.CommonChrome(f, "LootFrame")
     if forever then
@@ -16136,7 +16170,11 @@ local function Skin_Loot()
             bd.rowHook = true
             hooksecurefunc(box, "Update", function(b)
                 pcall(b.ForEachFrame, b, SkinLootRow)
+                FitLootRows(f)
             end)
+            -- Open's first Update still has the last window's height; Edit Mode never calls Resize.
+            hooksecurefunc(f, "Resize", FitLootRows)
+            f:HookScript("OnHide", FitLootRows)
         end
     end
 
@@ -19457,5 +19495,94 @@ WSkin.RegisterWindow({
     -- Loaded with the game on both clients; a client without it never runs the pack.
     addons = { Blizzard_Deprecated_ArenaUI = true },
     apply = FC.Apply,
+})
+end
+-------------------------------------------------------------------------------
+--  PvP Scoreboard (PVPMatchScoreboard & PVPMatchResults, Blizzard_PVPMatch)
+-------------------------------------------------------------------------------
+do
+local function SkinMatchTabs(tabGroup)
+    if not tabGroup or tabGroup:IsForbidden() then return end
+    local tabs = {}
+    for _, child in ipairs({ tabGroup:GetChildren() }) do
+        if child and child.GetObjectType and child:GetObjectType() == "Button" then
+            WSkin.Tab(child)
+            tabs[#tabs + 1] = child
+        end
+    end
+    if #tabs > 0 then WSkin.NormalizeTabRow(tabs) end
+end
+
+local function SkinMatchCommon(frame, content)
+    WSkin.Shell("pvpscoreboard", frame)
+    WSkin.CommonChrome(frame)
+    if frame.NineSlice then WSkin.FadeNineSlice(frame.NineSlice) end
+    if frame.Bg and frame.Bg.SetAlpha then frame.Bg:SetAlpha(0) end
+    if frame.CloseButton then WSkin.CloseButton(frame.CloseButton) end
+
+    if content then
+        WSkin.FadeRegions(content)
+        WSkin.Register(content, true)
+
+        local sb = content.ScrollBar or content.scrollBar
+        if sb then WSkin.ScrollBar(sb) end
+
+        local tc = content.TabContainer or content.tabContainer
+        if tc then
+            WSkin.FadeRegions(tc)
+            WSkin.Register(tc, true)
+            SkinMatchTabs(tc.TabGroup or tc.tabGroup)
+        end
+
+        local cats = content.ScrollCategories or content.scrollCategories
+        if cats then
+            WSkin.FadeRegions(cats)
+            WSkin.Register(cats, true)
+        end
+    end
+end
+
+local function Skin_PVPScoreboard()
+    local sb = _G.PVPMatchScoreboard
+    if sb and not sb:IsForbidden() then
+        SkinMatchCommon(sb, sb.Content)
+        WSkin.HookShow(sb, WSkin.Debounce(function()
+            if sb:IsVisible() then
+                SkinMatchCommon(sb, sb.Content)
+                WSkin.Restrip("pvpscoreboard")
+                WSkin.UpdateAllTabs()
+            end
+        end))
+    end
+
+    local res = _G.PVPMatchResults
+    if res and not res:IsForbidden() then
+        SkinMatchCommon(res, res.content)
+        if res.overlay and res.overlay.SetAlpha then res.overlay:SetAlpha(0) end
+        local bc = res.buttonContainer
+        if bc then
+            for _, key in ipairs({ "leaveButton", "requeueButton" }) do
+                if bc[key] then
+                    WSkin.Button(bc[key])
+                    WSkin.WhiteButtonLabel(bc[key])
+                end
+            end
+        end
+        WSkin.HookShow(res, WSkin.Debounce(function()
+            if res:IsVisible() then
+                SkinMatchCommon(res, res.content)
+                WSkin.Restrip("pvpscoreboard")
+                WSkin.UpdateAllTabs()
+            end
+        end))
+    end
+end
+
+Skin_PVPScoreboard = WSkin.WindowCallback("pvpscoreboard", Skin_PVPScoreboard)
+
+WSkin.RegisterWindow({
+    key = "pvpscoreboard",
+    addons = { Blizzard_PVPMatch = true },
+    apply = Skin_PVPScoreboard,
 })
 end

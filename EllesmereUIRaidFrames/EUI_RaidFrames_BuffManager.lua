@@ -326,9 +326,9 @@ local function CurrentSpecKey()
         local spec = SPEC_BY_ID[sid]
         return spec and spec.key or nil
     end
-    local specIdx = GetSpecialization and GetSpecialization()
+    local specIdx = C_SpecializationInfo.GetSpecialization()
     if not specIdx then return nil end
-    local specID = GetSpecializationInfo and GetSpecializationInfo(specIdx)
+    local specID = C_SpecializationInfo.GetSpecializationInfo(specIdx)
     if not specID then return nil end
     -- Borrow specs resolve to the spec they reuse, so options + lookup tables operate on that shared configuration.
     local borrow = BORROW_SPECS[specID]
@@ -375,6 +375,8 @@ end
 -- 212641 is Guardian of Ancient Kings with Glyph of the Queen applied; Blizzard's
 -- client reports it under the same name as the base buff (86659).
 STORED_NAME_BY_ID[212641] = "Guardian of Ancient Kings (Glyph of the Queen)"
+-- WoW Forever names this buff "Flask of Natural Accuracy", the same as 1293740.
+STORED_NAME_BY_ID[1293743] = "Flask of Natural Swiftness"
 -- Display-name lookup. Curated names win: they distinguish variants the client
 -- API cannot ("Echo Reversion" vs "Reversion") and localize via L(); the client
 -- name is the uncurated fallback. No cache -- L() must stay live for locale swaps.
@@ -2290,8 +2292,8 @@ function ns.BM_BuildPage(pageName, parent, yOffset)
         -- player sees everything their spec actually renders. The shared
         -- bucket stays one dropdown pick away.
         if landKey == "nonhealer" then
-            local specIdx = GetSpecialization and GetSpecialization()
-            local sid = specIdx and GetSpecializationInfo and GetSpecializationInfo(specIdx)
+            local specIdx = not EllesmereUI.IS_FOREVER and C_SpecializationInfo.GetSpecialization()
+            local sid = specIdx and C_SpecializationInfo.GetSpecializationInfo(specIdx)
             if sid then landKey = "spec" .. sid end
         end
         selectedSpecKey = landKey
