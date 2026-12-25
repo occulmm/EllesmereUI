@@ -1495,6 +1495,7 @@ defaults.profile.arena = {
     maxBuffs = 3,
     maxDebuffs = 4,
     showSpec = true,
+    showCarrier = true,
     showRole = true,
     specAnchor = "left",
     specSize = 34,

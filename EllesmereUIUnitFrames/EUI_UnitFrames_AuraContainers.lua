@@ -2555,6 +2555,8 @@ function IncGate.Assistable(unit)
     return false
 end
 
+ns.UF_UnitAssistable = IncGate.Assistable
+
 -- The gate's answer for config passes: live while the unit exists, else the
 -- last real answer (false before there was one).
 function IncGate.Answer(unit)
@@ -4277,7 +4279,9 @@ local function BuildUnitContainers(frame, unit)
         -- appearing without a change event) shows the frame through unit
         -- watch, so re-check there; the container parses on its next update,
         -- after this. A no-op unless the unit holds include groups.
-        if (unit == "target" or unit == "focus") and not IncGate.hooked[frame] then
+        -- Arena units too: the game hands one over before its frame shows, so
+        -- the refresh on that event misses a carrier of the player's own team.
+        if (unit == "target" or unit == "focus" or unit:match("^arena%d$")) and not IncGate.hooked[frame] then
             IncGate.hooked[frame] = true
             frame:HookScript("OnShow", function() IncGate.Apply(unit); PurgeGlow.Check(unit); BuffTrack.Check(unit) end)
         end
