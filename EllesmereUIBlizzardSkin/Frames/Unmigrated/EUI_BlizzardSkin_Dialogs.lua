@@ -500,10 +500,10 @@ local function UpdatePVPQueueTimer(dialog)
 
             local bg = dialog:CreateTexture(nil, "BACKGROUND", nil, -8)
             bg:SetAllPoints()
-            bg:SetColorTexture(RS.BG_R, RS.BG_G, RS.BG_B, RS.QT_ALPHA)
             GetFFD(bg).owned = true
             d.bg = bg
         end
+        EllesmereUI._paintPopupMenuBackground(d.bg)
 
         ApplyPopupBorderAndRadius(dialog, d.bg)
         UpdatePVPQueueTimer(dialog)
@@ -600,6 +600,7 @@ do
     local ghostTex = {}
 
     local function DressGhostFrame()
+        EllesmereUI._paintPopupMenuBackground(ghostTex[1])
         EllesmereUI._applyBlizzardConfiguredBorder(_G.GhostFrame, "popupMenu", 1)
         EllesmereUI._roundBlizzardConfiguredBorder(_G.GhostFrame, "popupMenu", ghostTex)
     end
@@ -611,10 +612,8 @@ do
         for _, r in ipairs({ btn:GetRegions() }) do
             if r:GetObjectType() == "Texture" then r:SetAlpha(0) end
         end
-        local RS = EllesmereUI.RESKIN
         local bg = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
         bg:SetAllPoints()
-        bg:SetColorTexture(RS.BG_R, RS.BG_G, RS.BG_B, RS.QT_ALPHA)
         local hover = btn:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints()
         hover:SetColorTexture(1, 1, 1, 0.05)
