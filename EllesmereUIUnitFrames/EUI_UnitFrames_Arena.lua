@@ -470,6 +470,10 @@ end
 -------------------------------------------------------------------------------
 local function LayoutTrinket(icon, owner, tex, cooldown, look)
     local s = db.profile.arena
+    local text = icon.time or (cooldown and cooldown:GetCountdownFontString())
+    if text then
+        text:SetFont(EllesmereUI.GetFontPath("unitFrames") or "Fonts\\FRIZQT__.TTF", s.trinketTextSize, "OUTLINE")
+    end
     icon:SetFrameLevel(owner:GetFrameLevel() + 25)
     StyleIcon(icon, tex, cooldown, look, s.trinketSize, s.trinketBorder ~= false)
     AnchorIcon(icon, owner, s.trinketAnchor, s.trinketX, s.trinketY)
@@ -628,10 +632,16 @@ local function UpdatePreviewTrinkets()
         if not icon and show then
             icon = NewIcon(owner)
             icon.tex:SetTexture(PREVIEW_TRINKET)
+            local over = CreateFrame("Frame", nil, icon)
+            over:SetAllPoints(icon)
+            over:SetFrameLevel(icon.look.border:GetFrameLevel() + 1)
+            icon.time = over:CreateFontString(nil, "OVERLAY")
+            icon.time:SetPoint("CENTER")
             previewTrinkets[i] = icon
         end
         if icon then
             LayoutTrinket(icon, owner, icon.tex, nil, icon.look)
+            icon.time:SetText("45")
             icon:SetShown(show)
         end
     end
