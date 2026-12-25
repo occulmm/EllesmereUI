@@ -159,12 +159,8 @@ do
         local dialog = _G.LFGListInviteDialog
         if not dialog then return end
         if not EllesmereUIDB or not EllesmereUIDB.reskinQueuePopup then return end
-        local d = GetFFD(dialog)
-        if d.skinned then
-            EllesmereUI._paintPopupMenuBackground(d.bg)
-            return
-        end
-        d.skinned = true
+        if GetFFD(dialog).skinned then return end
+        GetFFD(dialog).skinned = true
 
         local RS = EllesmereUI.RESKIN
         local _PP = EllesmereUI and EllesmereUI.PP
@@ -177,8 +173,7 @@ do
 
         local bg = dialog:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
-        EllesmereUI._paintPopupMenuBackground(bg)
-        d.bg = bg
+        bg:SetColorTexture(RS.BG_R, RS.BG_G, RS.BG_B, RS.QT_ALPHA)
         GetFFD(bg).owned = true
         if _PP and _PP.CreateBorder then
             _PP.CreateBorder(dialog, 1, 1, 1, RS.BRD_ALPHA, 1, "OVERLAY", 7)
