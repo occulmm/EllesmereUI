@@ -2251,7 +2251,7 @@ do
         "reskinPopupsMenus", "reskinGameMenu", "reskinQueuePopup",
         "showQueueTimer", "queueTimerTextColor", "queueTimerTextSize",
         "queueTimerBarHeight", "queueTimerTextOffsetY",
-        "resurrectAcceptGlow", "reskinVehicleLeaveButton",
+        "resurrectAcceptGlow", "reskinVehicleLeaveButton", "reskinGhostFrame",
         "reskinLossOfControl", "locHideBg", "locHideGlow", "locCleanIcon",
         "locHideSwipe", "locHideSeconds", "locTextSize", "locTextColor",
         "locTimerSize", "locTimerColor", "locShowTimer",
