@@ -226,7 +226,7 @@ local FFD, GetFFD = I.FFD, I.GetFFD
     end
 
     -- Popup Background (popupMenuBackgroundColor, unset = the fixed dark one):
-    -- the fill of Blizzard's popups and the group popups, set on every show.
+    -- the fill of the popups, set on every show.
     EllesmereUI._paintPopupMenuBackground = function(bg)
         local RS = EllesmereUI.RESKIN
         local c = EllesmereUIDB and EllesmereUIDB.popupMenuBackgroundColor
