@@ -221,7 +221,11 @@ do
         DRUID = 8936, MONK = 116670, EVOKER = 361469,
     }
 
-    local harmSpell, helpSpell
+    -- Arena frames on a carrier of the player's own side: any spec's helpful
+    -- spell, as those frames are for escorting too.
+    local ESCORT_SPELL = { MAGE = 1459, WARLOCK = 20707, WARRIOR = 3411 } -- Arcane Intellect, Soulstone, Intervene
+
+    local harmSpell, helpSpell, escortSpell
     local visCount, ticker = 0, nil
 
     local function Known(sid)
@@ -240,6 +244,8 @@ do
         local spec = GetSpecialization and GetSpecialization()
         local role = spec and GetSpecializationRole and GetSpecializationRole(spec)
         if role == "HEALER" then helpSpell = HELP_HEAL[pClass] end
+        local escort = HELP_HEAL[pClass] or ESCORT_SPELL[pClass]
+        escortSpell = escort and Known(escort) and escort or nil
         -- WoW Forever has no spec roles: a healing class counts as its healing
         -- spec and range-checks with its best heal in the spellbook.
         if EllesmereUI.IS_FOREVER then
@@ -267,7 +273,7 @@ do
         if UnitCanAttack("player", unit) then
             spell = harmSpell
         else
-            spell = helpSpell
+            spell = helpSpell or (unit:match("^arena") and escortSpell)
         end
         if spell then
             -- Secret-safe: the result may be secret in instances, which
