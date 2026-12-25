@@ -17,6 +17,9 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 --  icon is an AuraKit container (Blizzard's DebuffFrame cannot move: it calls
 --  into its parent).
 --
+--  A battleground's carriers can be on the player's own side: an icon shows what
+--  they carry on green (own side) or red (enemy).
+--
 --  WoW Forever has no specs and loads no CompactArenaFrame: no spec, role,
 --  trinket, DR or placeholders there, only the frames, auras and CC icon.
 --
@@ -45,6 +48,8 @@ local ccIcons, previewCC, previewDR = {}, {}, {}
 local drLooks = setmetatable({}, { __mode = "k" })
 -- Per slot: spec/role on the unit frame, the preview trinket, the placeholder.
 local decor, previewTrinkets, placeholders = {}, {}, {}
+-- Per slot: what a battleground's carrier holds, on the color of their side.
+local carrierIcons = {}
 -- Name texts hidden by the Hide Name option.
 local hiddenNames = setmetatable({}, { __mode = "k" })
 
@@ -466,6 +471,57 @@ local function UpdateDecor(i)
 end
 
 -------------------------------------------------------------------------------
+--  Carrier icon (battlegrounds): what they carry, green for the player's own
+--  side and red for the enemy. In the spec icon's place, which is empty there.
+-------------------------------------------------------------------------------
+local CARRIED_ART = {}
+do
+    local kinds = Enum.PvPUnitClassification
+    if kinds then
+        for kind, art in pairs({
+            FlagCarrierHorde = "flag-horde", FlagCarrierAlliance = "flag-alliance",
+            CartRunnerHorde = "cart-horde", CartRunnerAlliance = "cart-alliance",
+            AssassinHorde = "bounty-horde", AssassinAlliance = "bounty-alliance",
+            OrbCarrierBlue = "orb-blue", OrbCarrierGreen = "orb-green",
+            OrbCarrierOrange = "orb-orange", OrbCarrierPurple = "orb-purple",
+        }) do
+            if kinds[kind] then CARRIED_ART[kinds[kind]] = "nameplates-icon-" .. art end
+        end
+    end
+end
+
+local function UpdateCarrier(i)
+    local s = db.profile.arena
+    local unit = "arena" .. i
+    local owner, icon = frames[unit], carrierIcons[i]
+    local _, zone = IsInInstance()
+    if s.showCarrier == false or zone ~= "pvp" or InPreview(i) or not UnitExists(unit) then
+        if icon then icon:Hide() end
+        return
+    end
+    if not icon then
+        icon = NewIcon(owner)
+        icon.art = icon:CreateTexture(nil, "ARTWORK", nil, 1)
+        icon.art:SetPoint("CENTER")
+        carrierIcons[i] = icon
+    end
+    icon:SetFrameLevel(owner:GetFrameLevel() + 25)
+    if ns.UF_UnitAssistable(unit) then
+        icon.tex:SetColorTexture(0.10, 0.50, 0.18, 1)
+    else
+        icon.tex:SetColorTexture(0.65, 0.10, 0.10, 1)
+    end
+    StyleIcon(icon, icon.tex, nil, icon.look, s.specSize, true)
+    AnchorIcon(icon, owner, s.specAnchor, s.specX, s.specY)
+    local kind = UnitPvpClassification(unit)
+    if issecretvalue(kind) then kind = nil end
+    icon.art:SetAtlas(kind and CARRIED_ART[kind] or "nameplates-icon-flag-neutral")
+    local size = icon:GetHeight() * 0.9
+    icon.art:SetSize(size, size)
+    icon:Show()
+end
+
+-------------------------------------------------------------------------------
 --  Trinket
 -------------------------------------------------------------------------------
 local function LayoutTrinket(icon, owner, tex, cooldown, look)
@@ -606,6 +662,7 @@ local function UpdateSpecs()
     for i = 1, COUNT do
         UpdateDecor(i)
         UpdatePlaceholder(i)
+        UpdateCarrier(i)
     end
 end
 
@@ -878,6 +935,10 @@ function ns.UF_SpawnArenaFrames(setupMenu)
         ns.UF_AttachEngineFrame(frame, unit)
         frames[unit] = frame
         setupMenu(frame, unit)
+        frame:HookScript("OnShow", function() UpdateCarrier(i) end)
+        local kindWatcher = CreateFrame("Frame")
+        kindWatcher:RegisterUnitEvent("UNIT_CLASSIFICATION_CHANGED", unit)
+        kindWatcher:SetScript("OnEvent", function() UpdateCarrier(i) end)
     end
     Position()
     UpdateCC()
