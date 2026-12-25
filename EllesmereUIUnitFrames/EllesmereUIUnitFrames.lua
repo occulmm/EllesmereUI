@@ -1488,6 +1488,7 @@ defaults.profile.arena = {
     showTrinket = true,
     trinketAnchor = "right",
     trinketSize = 34,
+    trinketTextSize = 14,
     trinketX = 0,
     trinketY = 0,
     trinketBorder = true,
