@@ -683,8 +683,8 @@ function NameplateFrame:ApplyScale()
     if self.isCasting and cs ~= 1 then dest = base * cs end
     self._destScale = dest
     local cur = self._curScale
-    if cur == nil or (dest - cur < 0.004 and cur - dest < 0.004) then
-        -- Fresh/recycled plate, or already at the destination: snap instantly.
+    if cur == nil or (p and p.animateScale == false) or (dest - cur < 0.004 and cur - dest < 0.004) then
+        -- Fresh/recycled plate, already at the destination, or Animate Scale Changes is off: snap instantly.
         self._curScale = dest
         ns._scaleAnim[self] = nil
         self:SetScale(dest)
@@ -1182,6 +1182,11 @@ function NameplateFrame:ShowCastLockout()
     end)
 end
 function NameplateFrame:UNIT_HEALTH()
+    -- Resurrected on the same nameplate: the bar HideOnCorpse hid is back.
+    if self._corpseHidden and self.unit and not UnitIsDeadOrGhost(self.unit) then
+        self._corpseHidden = nil
+        self:Show()
+    end
     -- If the mob dies while the "Interrupted" flash is held up, Blizzard's death animation
     -- scales the still-shown cast bar and it looks warped, so tear the flash down on death.
     -- Gated on _interrupted first, so UnitIsDeadOrGhost only runs during the flash window.
@@ -1243,6 +1248,7 @@ function NameplateFrame:UNIT_NAME_UPDATE()
 end
 function NameplateFrame:UNIT_CLASSIFICATION_CHANGED()
     self:UpdateClassification()
+    self:PaintCustomTexts("classification")
     if ns._typeScaleOn and self:UpdateTypeScale() then self:ApplyScale() end
     if self._aurasWait then self:CheckWaitingAuras() end
 end

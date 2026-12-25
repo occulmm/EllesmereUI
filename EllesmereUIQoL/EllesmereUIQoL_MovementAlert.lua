@@ -905,8 +905,7 @@ local function GetPlayerMovementSpells()
         if not seen[spellId] then
             local override = overrides[spellId]
             if SpellEffectivelyEnabled(override, spellId) then
-                if (IsPlayerSpell and IsPlayerSpell(spellId))
-                   or (C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(spellId)) then
+                if C_SpellBook.IsSpellKnown(spellId) then
                     local displayId = spellId
                     if C_Spell.GetOverrideSpell then
                         local okOvr, oid = pcall(C_Spell.GetOverrideSpell, spellId)
@@ -1663,10 +1662,8 @@ local function EnsureBuffAlertLane()
     local include = { [entry.spellId] = true }
     -- Override form too (talent variants share the alert); Burning Rush has
     -- none today, guarded for the day it grows one.
-    if FindSpellOverrideByID then
-        local ov = FindSpellOverrideByID(entry.spellId)
-        if type(ov) == "number" and ov > 0 then include[ov] = true end
-    end
+    local ov = C_SpellBook.FindSpellOverrideByID(entry.spellId)
+    if type(ov) == "number" and ov > 0 then include[ov] = true end
     AK.RequestContainer(buffAlertHost, "player", {
         point = { "CENTER", buffAlertHost, "CENTER", 0, 0 },
         layout = { anchorPoint = "CENTER", padding = { 0, 0, 0, 0 }, rowWidth = 400 },
@@ -2560,7 +2557,7 @@ loader:SetScript("OnEvent", function(self, event, ...)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local unit, _, spellId = ...
         for _, mod in ipairs(TALENT_CD_REDUCTIONS) do
-            if spellId == mod.trigger and IsPlayerSpell and IsPlayerSpell(mod.talent) then
+            if spellId == mod.trigger and C_SpellBook.IsSpellKnown(mod.talent) then
                 for _, entry in ipairs(cachedMovementSpells) do
                     if entry.spellId == mod.spell or entry.baseSpellId == mod.spell then
                         local sid = entry.spellId
