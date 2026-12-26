@@ -992,7 +992,8 @@ local GetFFD = I.GetFFD
     end
 
     ---------------------------------------------------------------------------
-    --  Battleground capture bars.
+    --  Battleground capture bars. Opt-in (reskinCaptureBars == true),
+    --  independent of Reskin Widget Bars; off, nothing is hooked.
     --
     --  Not StatusBars: the game lays out plain textures (each side's zone, the
     --  neutral zone, a spark at the current value). Ours are anchored to those,
@@ -1127,6 +1128,11 @@ local GetFFD = I.GetFFD
     hudEv:RegisterEvent("PLAYER_LOGIN")
     hudEv:SetScript("OnEvent", function(self, event, unit)
         if event == "PLAYER_LOGIN" then
+            -- Before the first bar exists: a widget copies the template's
+            -- methods when it is made.
+            if EllesmereUIDB and EllesmereUIDB.reskinCaptureBars == true then
+                hooksecurefunc(UIWidgetTemplateCaptureBarMixin, "Setup", OnCaptureBarSetup)
+            end
             if not CoverEnabled() then
                 -- Inert from here on: nothing left to fire, nothing to skip.
                 self:UnregisterAllEvents()
@@ -1145,11 +1151,6 @@ local GetFFD = I.GetFFD
             -- something else happened to fire.
             self:RegisterEvent("UPDATE_ALL_UI_WIDGETS")
             EllesmereUI._HUDWidgetAdopt = HUDWidgetAdopt
-            -- Before the first bar exists: a widget copies the template's
-            -- methods when it is made.
-            if UIWidgetTemplateCaptureBarMixin then
-                hooksecurefunc(UIWidgetTemplateCaptureBarMixin, "Setup", OnCaptureBarSetup)
-            end
             -- The options cog's write-through. Published on the same terms as
             -- the adopt seam -- at login, only with the feature on -- so with
             -- the reskin off it is nil and the cog is greyed out anyway.

@@ -2251,7 +2251,7 @@ do
         "reskinPopupsMenus", "reskinGameMenu", "reskinQueuePopup",
         "showQueueTimer", "queueTimerTextColor", "queueTimerTextSize",
         "queueTimerBarHeight", "queueTimerTextOffsetY",
-        "resurrectAcceptGlow", "reskinVehicleLeaveButton",
+        "resurrectAcceptGlow", "reskinVehicleLeaveButton", "reskinCaptureBars",
         "reskinWidgetBars", "widgetBarMinSize", "reskinExtraActionButton",
         "reskinTimerBars", "timerBarsTexture", "timerBarsFillMode",
         "timerBarsFillColor", "timerBarsFillOpacity", "timerBarsBgColor",

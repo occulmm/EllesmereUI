@@ -1291,7 +1291,7 @@ initFrame:SetScript("OnEvent", function(self)
         -- queue pair moves up a slot.
         local widgetCfg =
             { type="toggle", text="Reskin Widget Bars", undoReload=true,
-              tooltip="Covers event objective, nameplate and battleground capture bars.",
+              tooltip="Covers event objective and nameplate bars.",
               getValue=function()
                   return not EllesmereUIDB or EllesmereUIDB.reskinWidgetBars ~= false
               end,
@@ -1392,6 +1392,23 @@ initFrame:SetScript("OnEvent", function(self)
                       })
                   end
               end }
+        local captureCfg =
+            { type="toggle", text="Reskin Capture Bars", undoReload=true,
+              tooltip="The bars in battlegrounds that show which side is capturing a base.",
+              getValue=function()
+                  return EllesmereUIDB and EllesmereUIDB.reskinCaptureBars == true
+              end,
+              setValue=function(v)
+                  if not EllesmereUIDB then EllesmereUIDB = {} end
+                  EllesmereUIDB.reskinCaptureBars = v and true or false
+                  EllesmereUI:ShowConfirmPopup({
+                      title       = "Reload Required",
+                      message     = "Capture bar reskin requires a UI reload to apply.",
+                      confirmText = "Reload Now",
+                      cancelText  = "Later",
+                      reload      = true,
+                  })
+              end }
         -- The regions the inline controls below sit on, whichever slot their
         -- toggle took.
         local hudRow, queueRow, widgetRgn, queueRgn, timerRgn
@@ -1399,13 +1416,14 @@ initFrame:SetScript("OnEvent", function(self)
             hudRow, h = W:DualRow(parent, y, widgetCfg, extraCfg);  y = y - h
             queueRow, h = W:DualRow(parent, y, queueCfg, timerCfg);  y = y - h
             _, h = W:DualRow(parent, y, timerBarsCfg, vehicleLeaveCfg);  y = y - h
+            _, h = W:DualRow(parent, y, captureCfg, EllesmereUI.BlankRowCfg());  y = y - h
             widgetRgn = hudRow and hudRow._leftRegion
             queueRgn = queueRow and queueRow._leftRegion
             timerRgn = queueRow and queueRow._rightRegion
         else
             hudRow, h = W:DualRow(parent, y, widgetCfg, queueCfg);  y = y - h
             queueRow, h = W:DualRow(parent, y, timerCfg, timerBarsCfg);  y = y - h
-            _, h = W:DualRow(parent, y, vehicleLeaveCfg, EllesmereUI.BlankRowCfg());  y = y - h
+            _, h = W:DualRow(parent, y, vehicleLeaveCfg, captureCfg);  y = y - h
             widgetRgn = hudRow and hudRow._leftRegion
             queueRgn = hudRow and hudRow._rightRegion
             timerRgn = queueRow and queueRow._leftRegion
@@ -5919,6 +5937,7 @@ initFrame:SetScript("OnEvent", function(self)
                 EllesmereUIDB.reskinTrade = nil
                 EllesmereUIDB.reskinFlagCarriers = nil
                 EllesmereUIDB.reskinVehicleLeaveButton = nil
+                EllesmereUIDB.reskinCaptureBars = nil
                 EllesmereUIDB.windowSkinsStockSeeded = nil
                 EllesmereUIDB.windowSkinStyleSlots = nil
                 EllesmereUIDB.reskinWidgetBars = nil
