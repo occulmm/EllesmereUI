@@ -167,7 +167,7 @@ do
         local interp = element.smoothing
         if M and M.ease then
             interp = (prevP and event == "UNIT_POWER_UPDATE" and element._euiPNum == prevP
-                and not unit:find("^boss")) and M.ease or Enum.StatusBarInterpolation.Immediate
+                and not ns.UF_IsBossUnit(unit)) and M.ease or Enum.StatusBarInterpolation.Immediate
         end
         local cur
         if UnitIsConnected(unit) then
@@ -232,7 +232,8 @@ do
             for _, key in ipairs(UNITS) do
                 if not ns.UF_DarkThemeOn(db.profile[key]) then return false end
             end
-            return true
+            local arena = db.profile.arena
+            return not arena.enabled or ns.UF_DarkThemeOn(arena)
         end,
         setOn = function(on)
             if not (db and db.profile) then return end
@@ -241,6 +242,7 @@ do
                 local s = db.profile[key]
                 if s then s.darkTheme = on end
             end
+            if db.profile.arena.enabled then db.profile.arena.darkTheme = on end
             if ns.ReloadFrames then ns.ReloadFrames() end
         end,
     })
@@ -412,7 +414,7 @@ local TagFns = {}
 -- unit token -> is a boss token, filled on first sight (the frames use a handful
 -- of fixed tokens), so the text pieces never slice the token per paint.
 local IS_BOSS_UNIT = setmetatable({}, { __index = function(t, unit)
-    local v = string.sub(unit, 1, 4) == "boss"
+    local v = ns.UF_IsBossUnit(unit)
     t[unit] = v
     return v
 end })

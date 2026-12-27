@@ -266,7 +266,7 @@ local function SetupOptionsPanel()
         -- the preview shows exactly the fake set. Restored by ReloadFrames when
         -- the preview is disabled.
         if ns.UF_HideAuraContainers then ns.UF_HideAuraContainers(frame) end
-        local settings = db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         local simpleMode = ns.GetBossSimpleDebuffMode(settings)
         local simple = simpleMode ~= "none"
         -- No debuffs shown at all (Simple Debuff Display None + Debuffs Location
@@ -291,7 +291,7 @@ local function SetupOptionsPanel()
         end
         local cropped = (not simple) and (settings.debuffCropIcons == true) or false
         local iconH = ns.GetAuraCropHeight(cropped, iconSize, settings.debuffCropPercent)
-        local count = #FAKE_DEBUFF_SPELLS
+        local count = math.min(#FAKE_DEBUFF_SPELLS, settings.maxDebuffs or 10)
         local gap = 1
         -- Inter-icon spacing from the configured slider (physical pixels). `gap`
         -- stays at 1 for the holder-to-frame edge offset (matches the runtime).
@@ -460,7 +460,7 @@ local function SetupOptionsPanel()
         -- Suppress the real (player-unit) buffs while preview is up. Restored by
         -- ReloadFrames when the preview is disabled.
         if ns.UF_HideAuraContainers then ns.UF_HideAuraContainers(frame) end
-        local settings = db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         local simpleMode = ns.GetBossSimpleBuffMode(settings)
         local simple = simpleMode ~= "none"
         -- Simple Buff Display overrides Buffs Location, so only bail on the
@@ -485,7 +485,7 @@ local function SetupOptionsPanel()
         end
         local cropped = (not simple) and (settings.buffCropIcons == true) or false
         local iconH = ns.GetAuraCropHeight(cropped, iconSize, settings.buffCropPercent)
-        local count = #FAKE_BUFF_SPELLS
+        local count = math.min(#FAKE_BUFF_SPELLS, settings.maxBuffs or 4)
         local gap = 1
         -- Inter-icon spacing from the configured slider (physical pixels). `gap`
         -- stays at 1 for the holder-to-frame edge offset (matches the runtime).
@@ -590,7 +590,7 @@ local function SetupOptionsPanel()
         local castbar = frame.Castbar
         local castbarBg = castbar and castbar:GetParent()
         if not castbar or not castbarBg then return end
-        local settings = db.profile.boss or {}
+        local settings = db.profile[ns._previewKind or "boss"] or {}
         if settings.showCastbar == false then
             castbarBg:Hide()
             return
@@ -635,7 +635,7 @@ local function SetupOptionsPanel()
     ns.RefreshBossPreviewDebuffs = function()
         if not ns._bossPreviewActive then return end
         for i = 1, 3 do
-            local f = frames["boss" .. i]
+            local f = frames[(ns._previewKind or "boss") .. i]
             if f then
                 AttachFakeDebuffs(f); AttachFakeBuffs(f)
                 -- Only the 2nd boss frame shows a sample cast bar.
@@ -672,7 +672,7 @@ local function SetupOptionsPanel()
     -- parked so the engine's text painter stops overwriting it; SetText with a
     -- literal string is secret-safe. Restored on clear.
     local function BossPreviewNameFS(f)
-        local s = db.profile.boss
+        local s = db.profile[ns._previewKind or "boss"]
         local lc = (s and s.leftTextContent) or "name"
         local rc = (s and s.rightTextContent) or "perhp"
         local cc = (s and s.centerTextContent) or "none"
@@ -730,10 +730,16 @@ local function SetupOptionsPanel()
             h.colorReaction = false
             h.colorTapped = false
             h.colorDisconnected = false
-            h:SetStatusBarColor(PREVIEW_HEALTH_RED_R, PREVIEW_HEALTH_RED_G, PREVIEW_HEALTH_RED_B)
+            local r, g, b = PREVIEW_HEALTH_RED_R, PREVIEW_HEALTH_RED_G, PREVIEW_HEALTH_RED_B
+            -- Arena opponents are players: each preview slot has a class.
+            local slot = f == frames.arena1 and 1 or f == frames.arena2 and 2 or f == frames.arena3 and 3
+            if slot then
+                r, g, b = ns.UF_ArenaPreviewColor(slot)
+            end
+            h:SetStatusBarColor(r, g, b)
             -- oUF's own update may re-color on the next tick; this PostUpdate keeps
             -- the override sticky for the duration of the preview.
-            h.PostUpdateColor = function(self) self:SetStatusBarColor(PREVIEW_HEALTH_RED_R, PREVIEW_HEALTH_RED_G, PREVIEW_HEALTH_RED_B) end
+            h.PostUpdateColor = function(self) self:SetStatusBarColor(r, g, b) end
         end
     end
     local function ClearBossPreviewColor(f)
@@ -755,7 +761,7 @@ local function SetupOptionsPanel()
     -- substitute. Called from the dark-mode refresher while the preview is active.
     ns._ReapplyBossPreviewColor = function()
         for i = 1, 3 do
-            local f = frames["boss" .. i]
+            local f = frames[(ns._previewKind or "boss") .. i]
             if f then ApplyBossPreviewColor(f) end
         end
     end
@@ -764,14 +770,23 @@ local function SetupOptionsPanel()
     -- the user can see the boss frame styling live in-game without a real
     -- encounter. Gated out of combat to avoid taint; caller is responsible
     -- for auto-clearing on EUI options window close.
-    ns.SetBossPreview = function(enabled)
+    ns.SetBossPreview = function(enabled, kind)
         if InCombatLockdown() then return false end
+        -- The arena frames preview through here too (kind "arena").
+        local prefix = ns._previewKind or "boss"
+        if enabled then
+            -- A refresh passes no kind and keeps the one on screen.
+            kind = kind or ns._previewKind or "boss"
+            if ns._bossPreviewActive and kind ~= prefix then ns.SetBossPreview(false) end
+            prefix = kind
+            ns._previewKind = kind
+        end
         ns._bossPreviewActive = enabled and true or false
         if enabled and not ns._bossPreviewNames then
             ns._bossPreviewNames = GenBossPreviewNames()
         end
         for i = 1, 3 do
-            local f = frames["boss" .. i]
+            local f = frames[prefix .. i]
             if f then
                 if enabled then
                     f:SetAttribute("unit", "player")
@@ -779,7 +794,8 @@ local function SetupOptionsPanel()
                     ApplyBossPreviewColor(f)
                     if f.UpdateAllElements then f:UpdateAllElements("BossPreview") end
                     -- After UpdateAllElements re-tags the name, override it with a fake boss name.
-                    ApplyBossPreviewName(f, (ns._bossPreviewNames and ns._bossPreviewNames[i]) or PREVIEW_BOSS_NAMES[i] or "Boss")
+                    ApplyBossPreviewName(f, prefix == "arena" and ns.UF_ArenaPreview[i].name
+                        or (ns._bossPreviewNames and ns._bossPreviewNames[i]) or PREVIEW_BOSS_NAMES[i] or "Boss")
                     AttachFakeDebuffs(f)
                     AttachFakeBuffs(f)
                     -- Only the 2nd boss frame shows a sample cast bar.
@@ -787,8 +803,8 @@ local function SetupOptionsPanel()
                 else
                     ClearBossPreviewColor(f)
                     ClearBossPreviewName(f)
-                    f:SetAttribute("unit", "boss" .. i)
-                    if not UnitExists("boss" .. i) then f:Hide() end
+                    f:SetAttribute("unit", prefix .. i)
+                    if not UnitExists(prefix .. i) then f:Hide() end
                     if f.UpdateAllElements then f:UpdateAllElements("BossPreview") end
                     DetachFakeDebuffs(f)
                     DetachFakeBuffs(f)
@@ -796,8 +812,13 @@ local function SetupOptionsPanel()
                 end
             end
         end
+        -- Trinket and spec icon are the arena file's own.
+        if prefix == "arena" and ns.UF_ApplyArenaSettings then
+            ns.UF_ApplyArenaSettings()
+        end
         if not enabled then
             ns._bossPreviewNames = nil
+            ns._previewKind = nil
             -- Restore the real Buffs/Debuffs elements (and their anchors/counts)
             -- that the fake overlay disabled while preview was active.
             if ns.ReloadFrames then ns.ReloadFrames() end

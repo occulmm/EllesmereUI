@@ -54,8 +54,8 @@ function ns.UpdatePowerSeam(power, s, stock, preview)
     local sizeOverride
     local path
     if s and s.borderPowerSeam == true then
-        if s == db.profile.boss then
-            b = ns.UF_BossBorderSettings()
+        if s == db.profile.boss or s == db.profile.arena then
+            b = ns.UF_BossBorderSettings(s == db.profile.arena and "arena" or "boss")
             sizeOverride = s.borderSizeOverride
         end
         if stock == nil then stock = ns.UF_Blizz() end

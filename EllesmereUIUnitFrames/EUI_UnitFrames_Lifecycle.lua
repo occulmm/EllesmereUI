@@ -196,7 +196,7 @@ end
 --  domain, so range is measured against a known spell instead: a harm spell for
 --  attackable bosses (all specs, first known spell in the class chain wins), or
 --  the class baseline heal for friendly bosses (healer specs only). Whole-frame
---  alpha follows db.profile.boss.oorAlpha; 100% means no fade and the check
+--  alpha follows the frame's own oorAlpha; 100% means no fade and the check
 --  short-circuits. The ticker exists only while a boss frame is shown.
 --  (do-block: no persistent file-level locals.)
 -------------------------------------------------------------------------------
@@ -221,7 +221,11 @@ do
         DRUID = 8936, MONK = 116670, EVOKER = 361469,
     }
 
-    local harmSpell, helpSpell
+    -- Arena frames on a carrier of the player's own side: any spec's helpful
+    -- spell, as those frames are for escorting too.
+    local ESCORT_SPELL = { MAGE = 1459, WARLOCK = 20707, WARRIOR = 3411 } -- Arcane Intellect, Soulstone, Intervene
+
+    local harmSpell, helpSpell, escortSpell
     local visCount, ticker = 0, nil
 
     local function Known(sid)
@@ -237,6 +241,8 @@ do
         local spec = GetSpecialization and GetSpecialization()
         local role = spec and GetSpecializationRole and GetSpecializationRole(spec)
         if role == "HEALER" then helpSpell = HELP_HEAL[pClass] end
+        local escort = HELP_HEAL[pClass] or ESCORT_SPELL[pClass]
+        escortSpell = escort and Known(escort) and escort or nil
         -- WoW Forever has no spec roles: a healing class counts as its healing
         -- spec and range-checks with its best heal in the spellbook.
         if EllesmereUI.IS_FOREVER then
@@ -255,7 +261,7 @@ do
 
     local function TickOne(f, unit)
         if not db then return end
-        local oor = (db.profile.boss and db.profile.boss.oorAlpha) or 0.4
+        local oor = I.GetSettingsForUnit(unit).oorAlpha or 0.4
         if oor >= 1 or not UnitExists(unit) then
             ResetBossAlpha(f)
             return
@@ -264,7 +270,7 @@ do
         if UnitCanAttack("player", unit) then
             spell = harmSpell
         else
-            spell = helpSpell
+            spell = helpSpell or (unit:match("^arena") and escortSpell)
         end
         if spell then
             -- Secret-safe: the result may be secret in instances, which
@@ -286,9 +292,10 @@ do
     end
 
     local function Tick()
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
-            if f and f:IsVisible() then TickOne(f, "boss" .. i) end
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
+            if f and f:IsVisible() then TickOne(f, unit) end
         end
     end
 
@@ -304,12 +311,12 @@ do
 
     local hooked = false
     local function InstallHooks()
-        if hooked or not frames["boss1"] then return end
+        if hooked or not (frames["boss1"] or frames["arena1"]) then return end
         hooked = true
-        for i = 1, 5 do
-            local f = frames["boss" .. i]
+        for i = 1, #ns.UF_BOSS_STYLE_UNITS do
+            local unit = ns.UF_BOSS_STYLE_UNITS[i]
+            local f = frames[unit]
             if f then
-                local unit = "boss" .. i
                 if f:IsVisible() then visCount = visCount + 1 end
                 f:HookScript("OnShow", function(self)
                     visCount = visCount + 1

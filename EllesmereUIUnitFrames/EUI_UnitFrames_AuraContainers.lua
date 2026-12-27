@@ -357,7 +357,7 @@ end
 local function AppendIncludeLinks(chain, s, unit, spec, allAny)
     local inc = s[spec.list]
     if not inc then return end
-    local isBoss = spec.anyCaster ~= nil and unit:match("^boss") ~= nil
+    local isBoss = spec.anyCaster ~= nil and ns.UF_IsBossUnit(unit)
     local anym = isBoss and s[spec.anyCaster] or nil
     local minem = (not isBoss) and s[spec.mine] or nil
     local m, mm
@@ -1446,7 +1446,7 @@ local function SettingsFor(unit)
     if ns.UF_GetSettings then return ns.UF_GetSettings(unit) end
     local db = ns.db
     if not db then return nil end
-    local key = unit:match("^boss%d+$") and "boss" or unit
+    local key = ns.UF_IsBossUnit(unit) and "boss" or unit
     return db.profile[key]
 end
 -- What the containers read for a unit (a mini frame's view, another unit's own
@@ -1496,7 +1496,7 @@ end
 -- profile holding both flags merges the first way. The options' Display
 -- dropdowns read the same answer (ns.UF_AuraMergeLead).
 local function MergeLead(unit, s)
-    if unit:match("^boss") then return nil end
+    if ns.UF_IsBossUnit(unit) then return nil end
     if s.debuffAnchorBuffs == true and (s.debuffAnchor or "none") ~= "none" then return "buffs" end
     if s.buffAnchorDebuffs == true and s.showBuffs ~= false
         and (s.buffAnchor or "topleft") ~= "none" then return "debuffs" end
@@ -1563,6 +1563,7 @@ local function CropCoords(cropped, w, h, zoom)
     end
     return { z, 1 - z, z, 1 - z }
 end
+ns.UF_CropCoords = CropCoords
 
 local STACK_POINTS = {
     bottomright = { "BOTTOMRIGHT", -1 }, bottomleft = { "BOTTOMLEFT", 1 },
@@ -1749,7 +1750,7 @@ end
 
 -- Boss "simple" side display: returns whether it is on and which side.
 local function BossSimple(unit, base, s)
-    if not unit:match("^boss") then return false, "none" end
+    if not ns.UF_IsBossUnit(unit) then return false, "none" end
     local mode
     if base == "HELPFUL" then
         mode = ns.GetBossSimpleBuffMode and ns.GetBossSimpleBuffMode(s) or "none"
@@ -1981,7 +1982,7 @@ local function BuildStyle(unit, base, s, unitFrame, own)
         -- every ApplyUFText call -- GetFontPath's result only changes when
         -- font settings change, which already forces a fresh style table.
         fontPath = (EllesmereUI.GetFontPath("unitFrames")) or FALLBACK_FONT,
-        auraBorderAboveEffects = s.auraBorderAboveEffects == true and unit:match("^boss")
+        auraBorderAboveEffects = s.auraBorderAboveEffects == true and ns.UF_IsBossUnit(unit)
             and ns.UF_BossAuraBorderAboveEffects(s) or nil,
         applyExtra = ApplyUFText,
     }
@@ -2054,6 +2055,31 @@ function PurgeGlow.Spec(s)
 end
 ns.UF_PurgeGlowSpec = PurgeGlow.Spec
 
+-- Arena: the purgeable buffs' border takes the glow's color, darkened under
+-- Pixel Glow, whose lines run on the border. "By type" uses the Raid Frames
+-- Dispel Colors (the border per type, the glow their Magic).
+function PurgeGlow.ArenaColor(s, style, sp)
+    local look = EllesmereUI.Glows.STYLES[sp.style]
+    local pixel = look and look.procedural
+    if s.buffPurgeGlowColorMode == "bytype" then
+        local raid = EllesmereUI._ModuleNS.EllesmereUIRaidFrames
+        local profile = raid and raid.db and raid.db.profile
+        local c = profile and profile.dispelColorMagic or { r = 0.354, g = 0.396, b = 0.74 }
+        sp.r, sp.g, sp.b = c.r, c.g, c.b
+        if not pixel then
+            style.dispelColorMap, style.dispelColorFP = PlayerDispelPalette(profile)
+            style.dispelBorder, style.dispelHelpful = true, true
+        end
+    end
+    local border = style.border
+    if border then
+        local gold = EllesmereUI.Glows.DEFAULT_COLOR
+        local k = pixel and 0.3 or 1
+        border[1], border[2], border[3], border[4] =
+            (sp.r or gold.r) * k, (sp.g or gold.g) * k, (sp.b or gold.b) * k, 1
+    end
+end
+
 -- Registers (and restyles on a fingerprint change) the glow style while the
 -- glow is on. Runs before any glow group is declared: initializeFrame
 -- consumes the style for the pre-created button batch.
@@ -2064,6 +2090,7 @@ function PurgeGlow.Register(unit, s, frame, font)
     local sp = PurgeGlow.Spec(s)
     style.purgeSpec = sp
     style.applyExtra = PurgeGlow.Extra
+    if unit:match("^arena%d$") then PurgeGlow.ArenaColor(s, style, sp) end
     local v = StyleTableFP(style, font) .. "|" .. FP(sp.style, sp.r, sp.g, sp.b, sp.lines,
         sp.thickness, sp.speed, sp.bg, sp.bgR, sp.bgG, sp.bgB)
     local st = ufFP[key]
@@ -2539,6 +2566,8 @@ function IncGate.Assistable(unit)
     return false
 end
 
+ns.UF_UnitAssistable = IncGate.Assistable
+
 -- The gate's answer for config passes: live while the unit exists, else the
 -- last real answer (false before there was one).
 function IncGate.Answer(unit)
@@ -2705,8 +2734,13 @@ function PurgeGlow.Check(unit, noParse)
     if not noParse then entry.buffs:UpdateAllAuras() end
 end
 
--- Held by the unit's reload: set while the glow is on for target / focus.
+-- Held by the unit's reload: set while the glow is on for target / focus, and
+-- for arena units (a battleground gives them to both teams' flag carriers).
 function PurgeGlow.SetWatch(unit, on)
+    if unit:match("^arena%d$") then
+        PurgeGlow.watch[unit] = on and true or nil
+        return
+    end
     if unit ~= "target" and unit ~= "focus" then return end
     if on then on = true else on = nil end
     if PurgeGlow.watch[unit] == on then return end
@@ -2782,7 +2816,7 @@ local function ApplyGroupConfig(container, unit, base, s, chain, declared)
 
     local size, h = ElementSize(unit, base, s)
     local spX, spY
-    if unit:match("^boss") then
+    if ns.UF_IsBossUnit(unit) then
         -- Boss uses a single spacing value (its simple-display key when the
         -- simple mode is active).
         local sp
@@ -3059,7 +3093,7 @@ local function CfgFP(unit, base, s, frame)
     local size, h = ElementSize(unit, base, s)
     local simpleOn, simpleMode = BossSimple(unit, base, s)
     local spX, spY
-    if unit:match("^boss") then
+    if ns.UF_IsBossUnit(unit) then
         local sp
         if isBuff then sp = ns.GetBossBuffSpacing(s, simpleOn) else sp = ns.GetBossDebuffSpacing(s, simpleOn) end
         spX = PP.FromPixels(sp or 1)
@@ -3196,8 +3230,9 @@ local TypeIcons = { LIFT = 18, GROW = { up = "UP", down = "DOWN", left = "LEFT",
 -- hands back the same map.
 do
     local memoFP, memoMap
-    PlayerDispelPalette = function()
-        local p = ns.UF_GetProfile and ns.UF_GetProfile()
+    -- from: another profile holding the same dispelColor keys.
+    PlayerDispelPalette = function(from)
+        local p = from or (ns.UF_GetProfile and ns.UF_GetProfile())
         if not p then return nil, nil end
         local fp = ""
         for i = 1, #DISPEL_SLOTS do
@@ -3840,7 +3875,7 @@ function ns.UF_ReloadAuraContainers(frame, unit)
     -- runs this reload once the containers are complete.
     if entry.building then return end
 
-    if unit:match("^boss") and ns._bossPreviewActive then
+    if ns.UF_IsBossUnit(unit) and ns._bossPreviewActive then
         if entry.buffs then entry.buffs:Hide() end
         if entry.debuffs then entry.debuffs:Hide() end
         entry.previewHid = true
@@ -4105,6 +4140,26 @@ end
 -- fixed SendUnitPing upstream (PingManager securecopys the receiver info at
 -- the secure boundary); contextual pings on our frames are legal again.
 
+-- The arena frames re-parse when an opponent slot fills or changes.
+function ns.UF_RefreshAuraUnit(unit)
+    PurgeGlow.Check(unit, true)
+    RefreshUnit(unit)
+end
+
+-- The arena CC icon (EUI_UnitFrames_Arena.lua): the debuffs' look at its own
+-- size, always with its countdown.
+function ns.UF_ArenaCCStyle(unit, frame, size)
+    local s = SettingsFor(unit)
+    local style = BuildStyle(unit, "HARMFUL", s, frame)
+    local cropped = s.debuffCropIcons == true
+    local h = ns.GetAuraCropHeight(cropped, size, s.debuffCropPercent)
+    style.width, style.height = size, h
+    style.texCoord = CropCoords(cropped, size, h, (ns.UF_Blizz and ns.UF_Blizz()) and 0 or s.debuffIconZoom)
+    style.hideDurationText = false
+    style.cdTextSize = math.floor(size * 0.45)
+    return style
+end
+
 local unitWatcher = CreateFrame("Frame")
 unitWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
 unitWatcher:RegisterEvent("PLAYER_FOCUS_CHANGED")
@@ -4257,7 +4312,9 @@ local function BuildUnitContainers(frame, unit)
         -- appearing without a change event) shows the frame through unit
         -- watch, so re-check there; the container parses on its next update,
         -- after this. A no-op unless the unit holds include groups.
-        if (unit == "target" or unit == "focus") and not IncGate.hooked[frame] then
+        -- Arena units too: the game hands one over before its frame shows, so
+        -- the refresh on that event misses a carrier of the player's own team.
+        if (unit == "target" or unit == "focus" or unit:match("^arena%d$")) and not IncGate.hooked[frame] then
             IncGate.hooked[frame] = true
             frame:HookScript("OnShow", function() IncGate.Apply(unit); PurgeGlow.Check(unit); BuffTrack.Check(unit) end)
         end

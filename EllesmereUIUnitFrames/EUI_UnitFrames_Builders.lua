@@ -171,7 +171,8 @@ end
 -- updater. On ns to avoid the Lua 200-local cap.
 ns.ApplyBossBorderState = function(self)
     if not self.unifiedBorder then return end
-    local s = db.profile.boss
+    local key = UnitToSettingsKey(self._euiBaseUnit) or "boss"
+    local s = db.profile[key]
     if not s then return end
     local r, g, b, a, gradient
     if self._hovered and s.bossHoverBorderEnabled then
@@ -184,7 +185,7 @@ ns.ApplyBossBorderState = function(self)
         -- The normal color the reload sweep painted: the same settings table
         -- (the donor's while inheriting, never the unused boss copy).
         local bossPreview = ns._bossPreviewActive and self._euiUnit == "player"
-        local settings = ns.UF_BossBorderSettings()
+        local settings = ns.UF_BossBorderSettings(key)
         local paint, gradientSettings = ActiveGradientPainter(self.unifiedBorder, settings, "boss")
         r, g, b, a, gradient = BorderTint(paint, gradientSettings, self.unifiedBorder, settings, self._euiUnit, bossPreview and "boss")
     end
@@ -195,7 +196,7 @@ local function FrameBorderEnter(self)
     if not self.unifiedBorder then return end
     if self._blizzArtFrame then return end  -- Blizzard Style: no EUI border to recolor
     local unitKey = self._euiBaseUnit or "player"
-    if unitKey:match("^boss%d$") then
+    if ns.UF_IsBossUnit(unitKey) then
         self._hovered = true
         ns.ApplyBossBorderState(self)
         return
@@ -221,7 +222,7 @@ end
 function ns.UF_ApplyBorderGradient(border, settings, unitKey, frame)
     local paint, gradientSettings = ActiveGradientPainter(border, settings, unitKey)
     if not paint then return end
-    if frame and unitKey:match("^boss%d$") then ns.ApplyBossBorderState(frame); return end
+    if frame and ns.UF_IsBossUnit(unitKey) then ns.ApplyBossBorderState(frame); return end
     if frame and frame._euiBorderColorHover and FrameBorderEnter(frame) then return end
     local unit = frame and frame._euiUnit or unitKey
     local r, g, b, a, gradient = BorderTint(paint, gradientSettings, border, settings, unit, nil,
@@ -239,7 +240,7 @@ local function FrameBorderLeave(self)
     if not self.unifiedBorder then return end
     if self._blizzArtFrame then return end  -- Blizzard Style: no EUI border to recolor
     local unitKey = self._euiBaseUnit or "player"
-    if unitKey:match("^boss%d$") then
+    if ns.UF_IsBossUnit(unitKey) then
         self._hovered = false
         ns.ApplyBossBorderState(self)
         return
@@ -253,7 +254,7 @@ I.FrameBorderEnter, I.FrameBorderLeave = FrameBorderEnter, FrameBorderLeave
 
 local function PaintBorderColor(frame, unit)
     if not frame._euiBorderColorSource or frame._blizzArtFrame then return end
-    if frame._euiBaseUnit:match("^boss%d$") then
+    if ns.UF_IsBossUnit(frame._euiBaseUnit) then
         ns.ApplyBossBorderState(frame)
     elseif not (frame._euiBorderColorHover and FrameBorderEnter(frame)) then
         PaintNormalBorder(frame, frame._euiBorderColorSource, unit)
@@ -287,7 +288,7 @@ function ns.UF_SyncBorderColor(frame, unit, source)
     local settings = GetSettingsForUnit(unit)
     if not source then
         local isMini = unit == "pet" or unit == "targettarget" or unit == "focustarget"
-        source = unit:match("^boss%d$") and ns.UF_BossBorderSettings()
+        source = ns.UF_IsBossUnit(unit) and ns.UF_BossBorderSettings(UnitToSettingsKey(unit))
             or (isMini and GetMiniDonorSettings(unit)) or settings
     end
     local channel, gradient
@@ -298,7 +299,7 @@ function ns.UF_SyncBorderColor(frame, unit, source)
             channel = "borderclassification"
         elseif source.borderClassColored then
             channel = "bordercolor"
-        elseif gradient and gradientSettings.borderGradientEndMode == "class" and not unit:match("^boss%d$")
+        elseif gradient and gradientSettings.borderGradientEndMode == "class" and not ns.UF_IsBossUnit(unit)
             and unit ~= "player" and unit ~= "pet" then
             -- A class End mode follows the unit as Class Colored does: the same
             -- channel (bosses are NPCs, whose end stays the picked color; the
