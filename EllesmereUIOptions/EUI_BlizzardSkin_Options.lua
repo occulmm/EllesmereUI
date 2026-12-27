@@ -1647,6 +1647,11 @@ initFrame:SetScript("OnEvent", function(self)
                   EllesmereUI:ShowConfirmPopup({
                       title       = "Reload Required",
                       message     = "Capture bar reskin requires a UI reload to apply.",
+                      confirmText = "Reload Now",
+                      cancelText  = "Later",
+                      reload      = true,
+                  })
+              end }
         -- The PvP skins behind one toggle: on while any part is, and it
         -- switches them all. The cog picks the parts.
         local PVP_PARTS = {
