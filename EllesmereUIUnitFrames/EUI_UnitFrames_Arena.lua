@@ -50,6 +50,7 @@ local drLooks = setmetatable({}, { __mode = "k" })
 local decor, previewTrinkets, placeholders = {}, {}, {}
 -- Per slot: what a battleground's carrier holds, on the color of their side.
 local carrierIcons = {}
+local kindWatchers = {}
 -- Name texts hidden by the Hide Name option.
 local hiddenNames = setmetatable({}, { __mode = "k" })
 
@@ -537,6 +538,18 @@ local function UpdateCarrier(i)
     icon:Show()
 end
 
+-- What a unit carries only matters while the icon is on.
+local function SyncKindWatchers()
+    local on = db.profile.arena.showCarrier ~= false
+    for i, watcher in ipairs(kindWatchers) do
+        if on then
+            watcher:RegisterUnitEvent("UNIT_CLASSIFICATION_CHANGED", "arena" .. i)
+        else
+            watcher:UnregisterAllEvents()
+        end
+    end
+end
+
 -------------------------------------------------------------------------------
 --  Trinket
 -------------------------------------------------------------------------------
@@ -922,6 +935,7 @@ function ns.UF_ApplyArenaSettings()
     UpdateCC()
     UpdatePreviewTrinkets()
     UpdatePreviewCC()
+    SyncKindWatchers()
     UpdateSpecs()
 end
 
@@ -954,9 +968,10 @@ function ns.UF_SpawnArenaFrames(setupMenu)
         setupMenu(frame, unit)
         frame:HookScript("OnShow", function() UpdateCarrier(i) end)
         local kindWatcher = CreateFrame("Frame")
-        kindWatcher:RegisterUnitEvent("UNIT_CLASSIFICATION_CHANGED", unit)
         kindWatcher:SetScript("OnEvent", function() UpdateCarrier(i) end)
+        kindWatchers[i] = kindWatcher
     end
+    SyncKindWatchers()
     Position()
     UpdateCC()
 
