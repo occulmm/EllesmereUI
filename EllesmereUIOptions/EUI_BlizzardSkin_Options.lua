@@ -1659,6 +1659,18 @@ initFrame:SetScript("OnEvent", function(self)
                   EllesmereUI:ShowConfirmPopup({
                       title       = "Reload Required",
                       message     = "PvP queue popup reskin requires a UI reload to apply.",
+        local pvpWindowCfg = not EllesmereUI.IS_FOREVER and
+            { type="toggle", text="Reskin PvP Window", undoReload=true,
+              tooltip="The queue lists on the PvP tab of the Group Finder. Needs the Group Finder window skin.",
+              getValue=function()
+                  return EllesmereUIDB and EllesmereUIDB.reskinPVPWindow == true
+              end,
+              setValue=function(v)
+                  if not EllesmereUIDB then EllesmereUIDB = {} end
+                  EllesmereUIDB.reskinPVPWindow = v and true or false
+                  EllesmereUI:ShowConfirmPopup({
+                      title       = "Reload Required",
+                      message     = "PvP window reskin requires a UI reload to apply.",
                       confirmText = "Reload Now",
                       cancelText  = "Later",
                       reload      = true,
@@ -6418,6 +6430,7 @@ initFrame:SetScript("OnEvent", function(self)
                 EllesmereUIDB.widgetBarMinSize = nil
                 EllesmereUIDB.widgetBarRounded = nil
                 EllesmereUIDB.reskinPVPQueuePopup = nil
+                EllesmereUIDB.reskinPVPWindow = nil
                 EllesmereUIDB.reskinExtraActionButton = nil
                 EllesmereUIDB.reskinTimerBars = nil
                 EllesmereUIDB.reskinLossOfControl = nil
