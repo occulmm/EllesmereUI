@@ -1685,6 +1685,7 @@ initFrame:SetScript("OnEvent", function(self)
             _, h = W:DualRow(parent, y, timerBarsCfg, vehicleLeaveCfg);  y = y - h
             lastRow, h = W:DualRow(parent, y, queueButtonCfg, locCfg);  y = y - h
             _, h = W:DualRow(parent, y, captureCfg, ghostCfg);  y = y - h
+            _, h = W:DualRow(parent, y, pvpPopupCfg, pvpWindowCfg);  y = y - h
             queueButtonRgn = lastRow and lastRow._leftRegion
             widgetRgn = hudRow and hudRow._leftRegion
             queueRgn = queueRow and queueRow._leftRegion

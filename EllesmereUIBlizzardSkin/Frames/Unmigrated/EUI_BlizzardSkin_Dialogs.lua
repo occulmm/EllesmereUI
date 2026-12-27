@@ -352,7 +352,6 @@ do
 end
 
 -------------------------------------------------------------------------------
-<<<<<<< HEAD
 --  Return to Graveyard button (GhostFrame, shown to ghosts, both clients):
 --  dressed like the static popups it shows beside, from their border and
 --  Corner Radius settings. Opt-in (reskinGhostFrame == true); off, one login
@@ -388,7 +387,17 @@ do
     end
     -- The options toggle turns the reskin on live; off needs a reload.
     EllesmereUI._GhostFrameInstall = InstallGhostFrame
-=======
+
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_LOGIN")
+    f:SetScript("OnEvent", function(self)
+        self:UnregisterAllEvents()
+        self:SetScript("OnEvent", nil)
+        if EllesmereUIDB and EllesmereUIDB.reskinGhostFrame == true then InstallGhostFrame() end
+    end)
+end
+
+-------------------------------------------------------------------------------
 --  PvP queue popup (PVPReadyDialog, retail): dressed like the dungeon queue
 --  popup, from the settings of Blizzard Popups & Menus. Opt-in
 --  (reskinPVPQueuePopup == true); off, one login frame that drops itself.
@@ -504,18 +513,13 @@ do
         dialog:HookScript("OnShow", DressDialog)
         if dialog:IsShown() then DressDialog(dialog) end
     end
->>>>>>> d97e3501d (Feat(Blizzard Skins+): optional reskin of the PvP queue popup)
 
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_LOGIN")
     f:SetScript("OnEvent", function(self)
         self:UnregisterAllEvents()
         self:SetScript("OnEvent", nil)
-<<<<<<< HEAD
-        if EllesmereUIDB and EllesmereUIDB.reskinGhostFrame == true then InstallGhostFrame() end
-=======
         if EllesmereUIDB and EllesmereUIDB.reskinPVPQueuePopup == true then Install() end
->>>>>>> d97e3501d (Feat(Blizzard Skins+): optional reskin of the PvP queue popup)
     end)
 end
 
