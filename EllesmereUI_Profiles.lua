@@ -2462,7 +2462,7 @@ do
         "locTextAnchor", "locTextX", "locTextY", "locTimerOutline",
         "locTextOutline",
         "reskinGhostFrame", "reskinCaptureBars",
-        "reskinWidgetBars", "widgetBarMinSize", "reskinExtraActionButton",
+        "reskinWidgetBars", "widgetBarMinSize", "widgetBarRounded", "reskinExtraActionButton",
         "reskinTimerBars", "timerBarsTexture", "timerBarsFillMode",
         "timerBarsFillColor", "timerBarsFillOpacity", "timerBarsBgColor",
         "timerBarsBgOpacity", "timerBarsTypeColors", "timerBarsBreathColor",
