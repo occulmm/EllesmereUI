@@ -1647,35 +1647,51 @@ initFrame:SetScript("OnEvent", function(self)
                   EllesmereUI:ShowConfirmPopup({
                       title       = "Reload Required",
                       message     = "Capture bar reskin requires a UI reload to apply.",
-        local pvpPopupCfg = not EllesmereUI.IS_FOREVER and
-            { type="toggle", text="Reskin PvP Queue Popup", undoReload=true,
-              tooltip="The popup when a battleground or arena is ready. It uses the look of Blizzard Popups & Menus.",
+        -- The PvP skins behind one toggle: on while any part is, and it
+        -- switches them all. The cog picks the parts.
+        local PVP_PARTS = {
+            { key="reskinPVPQueuePopup", label="Queue Popup", tooltip="The popup when a battleground or arena is ready." },
+            { key="reskinPVPWindow", label="PvP Window", tooltip="The queue lists on the PvP tab of the Group Finder. Needs the Group Finder window skin." },
+            { key="reskinPVPScoreboard", label="Scoreboard", tooltip="The scoreboard during and after a match." },
+            { key="reskinCaptureBars", label="Capture Bars", tooltip="The bars that show which side is capturing a base." },
+        }
+        local function PvPReload()
+            EllesmereUI:ShowConfirmPopup({
+                title       = "Reload Required",
+                message     = "PvP reskins require a UI reload to apply.",
+                confirmText = "Reload Now",
+                cancelText  = "Later",
+                reload      = true,
+            })
+        end
+        local pvpGroupCfg =
+            { type="toggle", text="Reskin PvP", undoReload=true, undoDeep=true,
+              tooltip="Turns every PvP reskin on or off. The cog picks the parts.",
               getValue=function()
-                  return EllesmereUIDB and EllesmereUIDB.reskinPVPQueuePopup == true
+                  for _, part in ipairs(PVP_PARTS) do
+                      if EllesmereUIDB and EllesmereUIDB[part.key] == true then return true end
+                  end
+                  return false
               end,
               setValue=function(v)
                   if not EllesmereUIDB then EllesmereUIDB = {} end
-                  EllesmereUIDB.reskinPVPQueuePopup = v and true or false
-                  EllesmereUI:ShowConfirmPopup({
-                      title       = "Reload Required",
-                      message     = "PvP queue popup reskin requires a UI reload to apply.",
-        local pvpWindowCfg = not EllesmereUI.IS_FOREVER and
-            { type="toggle", text="Reskin PvP Window", undoReload=true,
-              tooltip="The queue lists on the PvP tab of the Group Finder. Needs the Group Finder window skin.",
-              getValue=function()
-                  return EllesmereUIDB and EllesmereUIDB.reskinPVPWindow == true
-              end,
-              setValue=function(v)
-                  if not EllesmereUIDB then EllesmereUIDB = {} end
-                  EllesmereUIDB.reskinPVPWindow = v and true or false
-                  EllesmereUI:ShowConfirmPopup({
-                      title       = "Reload Required",
-                      message     = "PvP window reskin requires a UI reload to apply.",
-                      confirmText = "Reload Now",
-                      cancelText  = "Later",
-                      reload      = true,
-                  })
+                  for _, part in ipairs(PVP_PARTS) do EllesmereUIDB[part.key] = v and true or false end
+                  PvPReload()
               end }
+        local function PvPCog(rgn)
+            local rows = {}
+            for i, part in ipairs(PVP_PARTS) do
+                rows[i] = { type="toggle", label=part.label, tooltip=part.tooltip,
+                    get=function() return EllesmereUIDB and EllesmereUIDB[part.key] == true end,
+                    set=function(v)
+                        if not EllesmereUIDB then EllesmereUIDB = {} end
+                        EllesmereUIDB[part.key] = v and true or false
+                        EllesmereUI:RefreshPage()
+                        PvPReload()
+                    end }
+            end
+            EllesmereUI.BuildInlineCog(rgn, { anchorTo = rgn._control, title = "Reskin PvP", rows = rows })
+        end
         -- The regions the inline controls below sit on, whichever slot their
         -- toggle took.
         local hudRow, queueRow, lastRow, widgetRgn, queueRgn, timerRgn, queueButtonRgn
@@ -1684,8 +1700,9 @@ initFrame:SetScript("OnEvent", function(self)
             queueRow, h = W:DualRow(parent, y, queueCfg, timerCfg);  y = y - h
             _, h = W:DualRow(parent, y, timerBarsCfg, vehicleLeaveCfg);  y = y - h
             lastRow, h = W:DualRow(parent, y, queueButtonCfg, locCfg);  y = y - h
-            _, h = W:DualRow(parent, y, captureCfg, ghostCfg);  y = y - h
-            _, h = W:DualRow(parent, y, pvpPopupCfg, pvpWindowCfg);  y = y - h
+            local pvpRow
+            pvpRow, h = W:DualRow(parent, y, pvpGroupCfg, ghostCfg);  y = y - h
+            PvPCog(pvpRow._leftRegion)
             queueButtonRgn = lastRow and lastRow._leftRegion
             widgetRgn = hudRow and hudRow._leftRegion
             queueRgn = queueRow and queueRow._leftRegion
