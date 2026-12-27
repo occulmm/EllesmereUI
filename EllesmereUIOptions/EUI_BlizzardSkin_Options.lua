@@ -1647,6 +1647,18 @@ initFrame:SetScript("OnEvent", function(self)
                   EllesmereUI:ShowConfirmPopup({
                       title       = "Reload Required",
                       message     = "Capture bar reskin requires a UI reload to apply.",
+        local pvpPopupCfg = not EllesmereUI.IS_FOREVER and
+            { type="toggle", text="Reskin PvP Queue Popup", undoReload=true,
+              tooltip="The popup when a battleground or arena is ready. It uses the look of Blizzard Popups & Menus.",
+              getValue=function()
+                  return EllesmereUIDB and EllesmereUIDB.reskinPVPQueuePopup == true
+              end,
+              setValue=function(v)
+                  if not EllesmereUIDB then EllesmereUIDB = {} end
+                  EllesmereUIDB.reskinPVPQueuePopup = v and true or false
+                  EllesmereUI:ShowConfirmPopup({
+                      title       = "Reload Required",
+                      message     = "PvP queue popup reskin requires a UI reload to apply.",
                       confirmText = "Reload Now",
                       cancelText  = "Later",
                       reload      = true,
@@ -6405,6 +6417,7 @@ initFrame:SetScript("OnEvent", function(self)
                 EllesmereUIDB.reskinWidgetBars = nil
                 EllesmereUIDB.widgetBarMinSize = nil
                 EllesmereUIDB.widgetBarRounded = nil
+                EllesmereUIDB.reskinPVPQueuePopup = nil
                 EllesmereUIDB.reskinExtraActionButton = nil
                 EllesmereUIDB.reskinTimerBars = nil
                 EllesmereUIDB.reskinLossOfControl = nil

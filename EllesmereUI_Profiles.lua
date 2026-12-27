@@ -2449,7 +2449,7 @@ do
         "reskinPopupsMenus", "reskinGameMenu", "reskinQueuePopup",
         "showQueueTimer", "queueTimerTextColor", "queueTimerTextSize",
         "queueTimerBarHeight", "queueTimerTextOffsetY",
-        "resurrectAcceptGlow", "reskinVehicleLeaveButton",
+        "resurrectAcceptGlow", "reskinVehicleLeaveButton", "reskinPVPQueuePopup",
         "reskinQueueButton", "queueButtonSize", "queueButtonIconSize",
         "queueButtonBorderSize", "queueButtonCornerRadius", "queueButtonPulse",
         "queueButtonBgColor", "queueButtonBorderColor",
