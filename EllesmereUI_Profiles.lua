@@ -2461,6 +2461,7 @@ do
         "locIconCornerRadius", "locTimerAnchor", "locTimerX", "locTimerY",
         "locTextAnchor", "locTextX", "locTextY", "locTimerOutline",
         "locTextOutline",
+        "reskinGhostFrame", "reskinCaptureBars",
         "reskinWidgetBars", "widgetBarMinSize", "reskinExtraActionButton",
         "reskinTimerBars", "timerBarsTexture", "timerBarsFillMode",
         "timerBarsFillColor", "timerBarsFillOpacity", "timerBarsBgColor",
