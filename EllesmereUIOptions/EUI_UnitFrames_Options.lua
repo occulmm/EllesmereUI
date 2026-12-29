@@ -103,12 +103,21 @@ end
 
 -- A border color kept as <prefix>Color ({ r, g, b }) and <prefix>Alpha (the
 -- frame's border*, the cast bar's castBorder*, the power bar's powerBorder*):
--- the Custom swatches' write. Returns the color table written.
+-- the Custom swatches' write, both keys named to the color picker (Cancel unsets
+-- them again). Returns the color table written.
 function ns.UF_WriteBorderColor(s, prefix, r, g, b, a)
+    EllesmereUI._PickerKeys(s, nil, prefix .. "Color", prefix .. "Alpha")
     local color = { r = r, g = g, b = b }
     s[prefix .. "Color"] = color
     s[prefix .. "Alpha"] = a
     return color
+end
+
+-- Two saved colors ({ r, g, b }) draw the same; an unset one is drawn at def
+-- on all three channels (0 = black, 1 = white).
+function ns.UF_SameColor(a, b, def)
+    return (a and a.r or def) == (b and b.r or def) and (a and a.g or def) == (b and b.g or def)
+        and (a and a.b or def) == (b and b.b or def)
 end
 
 -- The Border Color picks of the Appearance look controls, as the border's own
@@ -541,6 +550,11 @@ function ns.UF_CastBorderRows(W, parent, y, getS, onChange, matchKey, sync)
             for i = 1, #units do EllesmereUI.ReapplyMatchPads(units[i] .. "Castbar") end
             EllesmereUI:RefreshPage()
         end
+        -- CopyTo carries the color and its opacity with both links.
+        local function ColorSynced(d, src)
+            return ns.UF_SameColor(d.castBorderColor, src.castBorderColor, 0)
+                and (d.castBorderAlpha or 1) == (src.castBorderAlpha or 1)
+        end
         local function StyleSynced()
             local src = getS()
             local bt = src.castBorderStyle or "solid"
@@ -552,6 +566,7 @@ function ns.UF_CastBorderRows(W, parent, y, getS, onChange, matchKey, sync)
                     if d.castBorderOffsetX ~= src.castBorderOffsetX or d.castBorderOffsetY ~= src.castBorderOffsetY then return false end
                     if d.castBorderShiftX ~= src.castBorderShiftX or d.castBorderShiftY ~= src.castBorderShiftY then return false end
                     if (d.castBorderBehind == true) ~= (src.castBorderBehind == true) then return false end
+                    if not ColorSynced(d, src) then return false end
                     -- CopyTo carries the Gradient with the style.
                     if not EllesmereUI.SameGradientKeys(d, src, "castBorder") then return false end
                 end
@@ -570,6 +585,7 @@ function ns.UF_CastBorderRows(W, parent, y, getS, onChange, matchKey, sync)
                     if (d.castBorderSize or 1) ~= bs then return false end
                     if (d.castBorderStyle or "solid") ~= bt then return false end
                     if EllesmereUI.BorderPx(d.castBorderSizePx, bs, bt) ~= bpx then return false end
+                    if not ColorSynced(d, src) then return false end
                     if not EllesmereUI.SameGradientKeys(d, src, "castBorder") then return false end
                 end
             end
@@ -989,7 +1005,7 @@ function ns.UFOpt_TrackedOneIcon(unitKey, field)
         end,
     }
 end
-function ns.UFOpt_ShowTrackedAuras(unitKey)
+function ns.UFOpt_ShowTrackedAuras(unitKey, ddBtn)
     local choices = TrackedChoices(TRACKED_UNITS, unitKey)
     local Changed = TrackedChanged
     EllesmereUI.ShowTrackedAurasPopup({
@@ -1011,6 +1027,7 @@ function ns.UFOpt_ShowTrackedAuras(unitKey)
         excludePrompt = "Enter the spell ID to exclude from this frame.",
         oneIcon = ns.UFOpt_TrackedOneIcon(unitKey, "debuffIncludeOneIcon"),
         onChanged = Changed,
+        undoFrame = ddBtn,
         copyFrom = {
             label = "Copy Included/Excluded Spells From:",
             choices = choices,
@@ -1062,7 +1079,7 @@ local BUFF_TRACKED_TITLES = {
     target = "Target Tracked Buffs",
     focus  = "Focus Tracked Buffs",
 }
-function ns.UFOpt_ShowBuffTrackedAuras(unitKey)
+function ns.UFOpt_ShowBuffTrackedAuras(unitKey, ddBtn)
     local choices = TrackedChoices(BUFF_TRACKED_UNITS, unitKey)
     local Changed = TrackedChanged
     EllesmereUI.ShowTrackedAurasPopup({
@@ -1080,6 +1097,7 @@ function ns.UFOpt_ShowBuffTrackedAuras(unitKey)
         excludePrompt = "Enter the spell ID of the buff to hide on this frame.",
         oneIcon = ns.UFOpt_TrackedOneIcon(unitKey, "buffIncludeOneIcon"),
         onChanged = Changed,
+        undoFrame = ddBtn,
         copyFrom = {
             label = "Copy Included/Excluded Buffs From:",
             choices = choices,
@@ -1150,7 +1168,7 @@ local DEBUFF_MODE_TIPS = {
 }
 local function DebuffModeDropdownCfg(text, unitKey, getS, onChanged, extra)
     local values = {
-        __editTracked  = { text = "Edit Tracked Auras", action = function() ns.UFOpt_ShowTrackedAuras(unitKey) end },
+        __editTracked  = { text = "Edit Tracked Auras", action = function(ddBtn) ns.UFOpt_ShowTrackedAuras(unitKey, ddBtn) end },
         all            = "Show All",
         tracked        = "Only Tracked Auras",
         own            = "Own Only",
@@ -1299,6 +1317,20 @@ initFrame:SetScript("OnEvent", function(self)
         UpdatePreview()
     end
 
+    -- The player preview's class resource pips are made with its page: true when
+    -- the count changed since (spec or talents, while the page was not showing).
+    function ns._UFPipsChanged(pageName)
+        local pv = pageName == PAGE_DISPLAY and allPreviews.player
+        return pv and pv._pvUnit == "player"
+            and (pv._cpPips and #pv._cpPips or 0) ~= ns.UF_ClassPowerCount()
+    end
+    EllesmereUI:RegisterOnShow(function()
+        if EllesmereUI:GetActiveModule() == "EllesmereUIUnitFrames"
+           and ns._UFPipsChanged(EllesmereUI:GetActivePage()) then
+            EllesmereUI:RefreshPage(true)
+        end
+    end)
+
     EllesmereUI:RegisterOnShow(UpdatePreview)
     ns.UpdatePreview = UpdatePreview
 
@@ -1315,6 +1347,7 @@ initFrame:SetScript("OnEvent", function(self)
         if ns._bossPreviewActive and ns.SetBossPreview then
             ns.SetBossPreview(false)
         end
+        ns.PABMP_ClosePopups()
         -- Player Aura Bars root lives on the shared live scrollFrame, not a page's
         -- own `parent`; only fires on full window close (cf. _bmRoot/_dmRoot/_ccRoot
         -- cleanup in EUI_RaidFrames_Options.lua). Module switching is handled below via SelectModule.
@@ -1453,7 +1486,9 @@ initFrame:SetScript("OnEvent", function(self)
                 if f == "style" then
                     if a == 0 then s.castbarImportantGlow = false
                     else s.castbarImportantGlow = true; s.castbarImportantGlowStyle = a end
-                elseif f == "mode" then s.castbarImportantGlowColorMode = a
+                elseif f == "mode" then
+                    EllesmereUI._PickerKeys(s, nil, "castbarImportantGlowColorMode")
+                    s.castbarImportantGlowColorMode = a
                 else EllesmereUI.GlowOptions.FlatSet(s, "castbarImportantGlow", f, a, b, c)
                 end
             end,
@@ -1735,9 +1770,6 @@ initFrame:SetScript("OnEvent", function(self)
     local SOLID_BACKDROP = { bgFile = "Interface\\Buttons\\WHITE8X8" }
     local BORDER_BACKDROP = { edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
 
-    -- Generic portrait image for NPC previews (player uses SetPortraitTexture)
-    local ENEMY_PORTRAIT_PATH = "Interface\\AddOns\\EllesmereUI\\media\\enemy-portrait.png"
-
     -- Portrait mask/border media paths (for detached portrait shape preview)
     local PORTRAIT_MASKS_P = EllesmereUI.SHAPE_MASKS
     local PORTRAIT_BORDERS_P = EllesmereUI.SHAPE_BORDERS
@@ -1779,11 +1811,7 @@ initFrame:SetScript("OnEvent", function(self)
 
         local bR, bG, bB = borderColor.r, borderColor.g, borderColor.b
         if useClassColor then
-            local _, ct = UnitClass("player")
-            if ct then
-                local c = RAID_CLASS_COLORS[ct]
-                if c then bR, bG, bB = c.r, c.g, c.b end
-            end
+            bR, bG, bB = EllesmereUI.PlayerClassRGB()
         end
 
         if pFrame._previewBg then
@@ -2350,7 +2378,53 @@ initFrame:SetScript("OnEvent", function(self)
         showInRaid           = { player=true, target=true, focus=true },
         showInParty          = { player=true, target=true, focus=true },
         showSolo             = { player=true, target=true, focus=true },
+        -- Aura filters: the player frame and target/focus each run their own model
+        -- (EUI_UnitFrames_AuraContainers.lua), so a copy between them moves none of
+        -- these. Has Duration for debuffs and Hide Exhaustion are shared.
+        buffShowAll          = { player=true },
+        buffHasDuration      = { player=true },
+        buffFilters          = { player=true },
+        buffNegFilters       = { player=true },
+        buffBlacklist        = { player=true },
+        buffSpells           = { player=true },
+        debuffShowAll        = { player=true },
+        debuffNegClasses     = { player=true },
+        debuffFilterMatch    = { player=true },
+        -- The player's two-lane stamp: losing it re-runs the lane split over the picks.
+        auraFilterLanesV1    = { player=true },
+        buffStealable        = { target=true, focus=true },
+        buffBigDefensive     = { target=true, focus=true },
+        buffDispellable      = { target=true, focus=true },
+        buffNegClasses       = { target=true, focus=true },
+        buffDurOnly          = { target=true, focus=true },
+        buffTrackedOnly      = { target=true, focus=true },
+        buffInclude          = { target=true, focus=true },
+        buffExclude          = { target=true, focus=true },
+        buffIncludeMine      = { target=true, focus=true },
+        buffIncludeOneIcon   = { target=true, focus=true },
+        buffPurgeGlow        = { target=true, focus=true },
+        buffPurgeGlowColorMode = { target=true, focus=true },
+        buffPurgeGlowColor   = { target=true, focus=true },
+        buffPurgeGlowLines   = { target=true, focus=true },
+        buffPurgeGlowThickness = { target=true, focus=true },
+        buffPurgeGlowSpeed   = { target=true, focus=true },
+        buffPurgeGlowBackground = { target=true, focus=true },
+        buffPurgeGlowBackgroundColor = { target=true, focus=true },
+        debuffFilterMode     = { target=true, focus=true },
+        -- Important: a legacy Debuff Filter mode here, a Show pick on the player.
+        debuffPriorityAura   = { target=true, focus=true },
+        debuffInclude        = { target=true, focus=true },
+        debuffExclude        = { target=true, focus=true },
+        debuffIncludeMine    = { target=true, focus=true },
+        debuffIncludeOneIcon = { target=true, focus=true },
     }
+    -- The player's Debuff Filter Show picks are one flag per aura class.
+    for _, classes in ipairs({ ns.UF_TokenClasses, ns.UF_CandidateClasses }) do
+        for _, class in ipairs(classes) do
+            local key = "debuff" .. class.skey
+            if not class.buffOnly and not UNIT_SUPPORTS[key] then UNIT_SUPPORTS[key] = { player=true } end
+        end
+    end
     local UNIT_LABELS_SUP = { player="Player", target="Target", focus="Focus" }
 
     -- Shown in place of a unit's settings when it isn't on the EllesmereUI frame
@@ -2523,8 +2597,17 @@ initFrame:SetScript("OnEvent", function(self)
         local keys = {}
         for k in pairs(src) do keys[k] = true end
         for k in pairs(dst) do keys[k] = true end
+        -- On the player, Has Duration with All Debuffs off and no Show pick is the
+        -- Debuff Filter itself (every timed debuff), so it stays with the frame.
+        local keepDur = dstUnit == "player" and dst.debuffShowAll == false
+            and dst.debuffHasDuration == true
+        for _, classes in ipairs({ ns.UF_TokenClasses, ns.UF_CandidateClasses }) do
+            for _, class in ipairs(classes) do
+                if not class.buffOnly and dst["debuff" .. class.skey] == true then keepDur = false end
+            end
+        end
         for k in pairs(keys) do
-            if IsGroupSharedKey(k, groupUnits) then
+            if IsGroupSharedKey(k, groupUnits) and not (keepDur and k == "debuffHasDuration") then
                 local v = src[k]
                 if type(v) == "table" then
                     dst[k] = EllesmereUI.Lite.DeepCopy(v)
@@ -2658,7 +2741,9 @@ initFrame:SetScript("OnEvent", function(self)
             return UNIT_DB_MAP[optState.selectedUnit]()[key]
         end
         local function SSet(key, val)
-            UNIT_DB_MAP[optState.selectedUnit]()[key] = val
+            local t = UNIT_DB_MAP[optState.selectedUnit]()
+            EllesmereUI._PickerKeys(t, nil, key)
+            t[key] = val
             ReloadAndUpdate()
         end
         local function SDB()
@@ -3504,7 +3589,7 @@ initFrame:SetScript("OnEvent", function(self)
         end,
         onPageCacheRestore = function(pageName)
             local textCheck = ns._ufTextChecks and ns._ufTextChecks[pageName]
-            if textCheck and textCheck() then
+            if (textCheck and textCheck()) or ns._UFPipsChanged(pageName) then
                 C_Timer.After(0, function()
                     if EllesmereUI:GetActiveModule() == "EllesmereUIUnitFrames"
                        and EllesmereUI:GetActivePage() == pageName then
@@ -3584,8 +3669,7 @@ initFrame:SetScript("OnEvent", function(self)
         if msg == "reset" then
             -- The reload first (RequestReload); the reset lands before it.
             EllesmereUI.RequestReload()
-            EllesmereUI.ProfileBackup_Take("reset", "EllesmereUIUnitFrames", "profile")
-            db:ResetProfile()
+            EllesmereUI._RunModuleReset("EllesmereUIUnitFrames")
             return
         end
 

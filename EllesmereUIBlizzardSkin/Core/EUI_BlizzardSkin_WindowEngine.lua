@@ -791,7 +791,14 @@ local function ApplyShellStyle(winKey)
                 -- Region alpha is show/hide only; the darken strength lives in
                 -- the overlay's color alpha (they multiply).
                 if d.bgOverlay then
-                    if tint then d.bgOverlay:SetColorTexture(tint.r, tint.g, tint.b, tint.a or 0.62) end
+                    if tint then
+                        d.bgOverlay:SetColorTexture(tint.r, tint.g, tint.b, tint.a or 0.62)
+                        d.overlayTinted = true
+                    elseif d.overlayTinted then
+                        -- only over our own tint: an adopted overlay keeps its file's color
+                        d.bgOverlay:SetColorTexture(0, 0, 0, 0.62)
+                        d.overlayTinted = nil
+                    end
                     d.bgOverlay:SetAlpha(opacity)
                 end
                 if d.modernBg then d.modernBg:SetColorTexture(0, 0, 0, 0) end
@@ -801,8 +808,8 @@ local function ApplyShellStyle(winKey)
     end
 end
 
--- Outside painters that follow a window's style (the Friends module's own
--- window chrome) repaint on the same live refresh as the shells.
+-- Outside painters that follow a window's style (retail's friends window)
+-- repaint on the same live refresh as the shells.
 local _styleCallbacks = {}
 function WSkin.OnStylesChanged(fn)
     _styleCallbacks[#_styleCallbacks + 1] = fn
@@ -1511,7 +1518,8 @@ function WSkin.SortHeaderBar(list)
                     local t2 = col[k2]
                     if t2 and t2.SetTexture then t2:SetTexture("") end
                 end
-                WSkin.FadeRegions(col)
+                -- Blizzard's sort arrow stays: it shows and flips on the sorted column.
+                WSkin.FadeRegions(col, col.Arrow and { [col.Arrow] = true })
                 local bg = SolidTex(col, "BACKGROUND", 0.02, 0.02, 0.02, 0)
                 bg:SetPoint("TOPLEFT", 1, -1)
                 bg:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -2161,8 +2169,11 @@ local function TabIsSelected(tab)
         return parent.selectedTabID == tab.tabID
     end
     if tab.isSelected ~= nil then return tab.isSelected and true or false end
-    if parent and PanelTemplates_GetSelectedTab and tab.GetID then
-        local ok, s = pcall(PanelTemplates_GetSelectedTab, parent)
+    -- The tabs' owner: the parent, or the window named by WSkin.Tab's opts.owner
+    -- where the tabs sit in a group frame that carries no selection.
+    local owner = od and od.tabOwner or parent
+    if owner and PanelTemplates_GetSelectedTab and tab.GetID then
+        local ok, s = pcall(PanelTemplates_GetSelectedTab, owner)
         if ok and s ~= nil then return s == tab:GetID() end
     end
     return false
@@ -2229,6 +2240,7 @@ function WSkin.Tab(tab, opts)
     local d = GetFFD(tab)
     if opts and opts.darkActive then d.darkActive = true end
     if opts and opts.paintSelection then d.paintSelection = opts.paintSelection end
+    if opts and opts.owner then d.tabOwner = opts.owner end
     if d.bg then
         UpdateTabVisual(tab)
         if d.label and d.blizLabel and d.blizLabel.GetText then

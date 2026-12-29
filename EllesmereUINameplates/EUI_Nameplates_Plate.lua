@@ -152,11 +152,12 @@ local function HideBlizzardFrame(nameplate, unit)
                 local owner = hookedSoftTargetIcons[self]
                 local ufUnit = owner and owner.unit
                 if not ufUnit then return end
-                -- Hide only for attackable enemies. NPCs and non-attackable
-                -- objects, even hostile ones, keep the icon.
+                -- Hide only for living attackable enemies. NPCs and non-attackable
+                -- objects, even hostile ones, keep the icon, and so does a corpse: its
+                -- loot or skinning icon marks it once HideOnCorpse took our bar away.
                 local canAttack = UnitCanAttack("player", ufUnit)
                 if issecretvalue and issecretvalue(canAttack) then return end
-                if canAttack then self:Hide() end
+                if canAttack and not UnitIsDeadOrGhost(ufUnit) then self:Hide() end
             end)
         end
     end
@@ -604,6 +605,18 @@ function NameplateFrame:AnchorTopCornerTexts()
         end
     end
 end
+-- The same for the Top slot's text, unless it is the name, which RefreshNamePosition
+-- places itself. Independent Positions places the health texts, with no push.
+function NameplateFrame:AnchorTopText(cpPush)
+    local key = ns.NP_ElementFSKey(GetTextSlot("textSlotTop"), "textSlotTop")
+    if not key or key == "name" then return end
+    if self._npIndependentPositions and (key == "hpText" or key == "hpNumber") then return end
+    local fs = self[key]
+    if not fs then return end
+    local txOff, tyOff = GetTextSlotOffsets("textSlotTop")
+    fs:ClearAllPoints()
+    PP.Point(fs, "BOTTOM", self.health, "TOP", txOff, 4 + GetNameYOffset() + cpPush + tyOff)
+end
 -- Target of Target text: its own font string, built the first time a slot
 -- shows it.
 function NameplateFrame:EnsureToTText()
@@ -987,13 +1000,12 @@ function NameplateFrame:AurasWait(unit)
 end
 
 -- Binds the aura bundles a waiting plate skipped, once its unit no longer waits. Asked by its
--- combat, target and classification signals: UNIT_FLAGS (registered while it waits),
--- UNIT_THREAT_LIST_UPDATE, UNIT_CLASSIFICATION_CHANGED and ApplyTarget.
+-- combat, target and classification signals: UNIT_FLAGS, UNIT_THREAT_LIST_UPDATE,
+-- UNIT_CLASSIFICATION_CHANGED and ApplyTarget.
 function NameplateFrame:CheckWaitingAuras()
     local unit = self.unit
     if not unit or self:AurasWait(unit) then return end
     self._aurasWait = nil
-    if ns._oocAlpha >= 1 then self:UnregisterEvent("UNIT_FLAGS") end
     if ns.NPC_AttachPlate then ns.NPC_AttachPlate(self, unit) end
     if ns.DebuffColors_Attach then ns.DebuffColors_Attach(self, unit) end
 end
@@ -1042,20 +1054,19 @@ function NameplateFrame:SetUnit(unit, nameplate)
     -- Elite/rare badge: Blizzard's own plates repaint it on this event.
     self:RegisterUnitEvent("UNIT_CLASSIFICATION_CHANGED", unit)
     self:RegisterUnitEvent("UNIT_THREAT_LIST_UPDATE", unit)
+    self:RegisterUnitEvent("UNIT_FLAGS", unit)
     -- Target of Target text: its event only while a slot shows it.
     self:SyncToT(unit)
     -- Attach a pooled aura-container bundle for this unit; a waiting minor enemy binds
     -- at its combat start (UNIT_FLAGS) or targeting instead.
     if not rerun and self:AurasWait(unit) then
         self._aurasWait = true
-        self:RegisterUnitEvent("UNIT_FLAGS", unit)
     else
         self._aurasWait = nil
         if ns.NPC_AttachPlate then ns.NPC_AttachPlate(self, unit) end
         if ns.DebuffColors_Attach then ns.DebuffColors_Attach(self, unit) end
     end
     -- Non-Target and Out of Combat Opacity (zero cost while off: numeric compares).
-    if ns._oocAlpha < 1 then self:RegisterUnitEvent("UNIT_FLAGS", unit) end
     if ns._ntAlpha < 1 or ns._oocAlpha < 1 then ns.NT_Apply(self) end
     -- Minor / Non-Elite Enemy Scale: the type base for the spawn pass's ApplyScale.
     if ns._typeScaleOn then self:UpdateTypeScale() end
@@ -1190,6 +1201,7 @@ function NameplateFrame:ClearUnit()
     self._oorCurAlpha = nil
 
     self.name:SetText("")
+    self.name._npBare = nil
     -- The Custom texts too: a recycled plate never shows the last unit's for a frame.
     local ca = self._cachedHealthSlots
     local cu = ca and ca._cu

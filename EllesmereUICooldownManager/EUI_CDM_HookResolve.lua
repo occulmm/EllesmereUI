@@ -418,10 +418,6 @@ end
 -- fd._activeGlowOn / fd._activeBorderOn so the two drivers cooperate.
 function ns.ApplyActiveOverlays(frame, fd, ss, isActive, bd)
     if not fd then return end
-    -- 12.2 ACCESS [CooldownViewer items]: the overlays hang on the item and
-    -- refuse with it; Blizzard's next swipe push after the lift and the buff
-    -- ticker's integrity pass re-apply them (ns.CdmSkip owes the refresh).
-    if EllesmereUI.IS_122 == true and frame and ns.CdmSkip(frame) then return end
 
     -- Active glow (per-spell)
     local hasGlow = ss and ss.activeGlow and ss.activeGlow > 0
@@ -433,7 +429,7 @@ function ns.ApplyActiveOverlays(frame, fd, ss, isActive, bd)
                 if ss.activeGlowClassColor then
                     local _, ct = UnitClass("player")
                     if ct then
-                        local cc = RAID_CLASS_COLORS[ct]
+                        local cc = EllesmereUI.GetOwnClassColor(ct)
                         if cc then gr, gg, gb = cc.r, cc.g, cc.b end
                     end
                 elseif ss.activeGlowR ~= nil then
@@ -496,7 +492,7 @@ function ns.ApplyActiveOverlays(frame, fd, ss, isActive, bd)
         elseif fd.borderFrame and EllesmereUI.SetBorderStyleColor then
             local brdR, brdG, brdB = (bd and bd.borderR) or 0, (bd and bd.borderG) or 0, (bd and bd.borderB) or 0
             if bd and bd.borderClassColor then
-                local cc = ns._playerClass and RAID_CLASS_COLORS[ns._playerClass]
+                local cc = ns._playerClass and EllesmereUI.GetOwnClassColor(ns._playerClass)
                 if cc then brdR, brdG, brdB = cc.r, cc.g, cc.b end
             end
             -- Back to the bar's border Gradient when it has one, else its flat color.

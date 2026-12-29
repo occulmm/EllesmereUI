@@ -364,7 +364,7 @@ local function BuildTargetFocusHoverPage(pageName, parent, yOffset)
         local function UseClass() return DBVal("targetArrowClassColor") == true end
         EllesmereUI.BuildInlineSwatches(targetGlowRow._rightRegion, {
             { tooltip = "Class Color",
-              getValue = function() local _, ct = UnitClass("player"); local cc = ct and C_ClassColor and C_ClassColor.GetClassColor(ct); if cc then return cc.r, cc.g, cc.b end return 1, 1, 1 end,
+              getValue = function() return EllesmereUI.PlayerClassRGB(EllesmereUI.GetOwnClassColor) end,
               setValue = function() end,
               onClick = function()
                   if arrowOff() then return end
@@ -599,7 +599,7 @@ local function BuildTargetFocusHoverPage(pageName, parent, yOffset)
             title = "Scale Target Nameplate",
             rows = {
                 { type="toggle", label="Animate Scale Changes",
-                  tooltip="Off: plates jump straight to their new size instead of easing into it.",
+                  tooltip="When off, nameplates jump straight to their new size. Covers every nameplate scale, not only the target's.",
                   get=function() return DBVal("animateScale") ~= false end,
                   set=function(v)
                     DB().animateScale = v
@@ -1213,6 +1213,7 @@ local function BuildTargetFocusHoverPage(pageName, parent, yOffset)
         hvBSwatch, hvUpdateBSwatch = EllesmereUI.BuildColorSwatch(rightRgn, rightRgn:GetFrameLevel() + 5,
             function() local c = ns.GetHoverBorderColor(); return c.r, c.g, c.b end,
             function(r, g, b)
+                EllesmereUI._PickerKeys(DB(), nil, "hoverBorderColor")
                 DB().hoverBorderColor = { r = r, g = g, b = b }
                 RepaintHoverBorder()
             end, nil, EllesmereUI.INLINE_SWATCH_SIZE)
@@ -1241,6 +1242,7 @@ local function BuildTargetFocusHoverPage(pageName, parent, yOffset)
         local hvGSwatch, hvUpdateGSwatch = EllesmereUI.BuildColorSwatch(rightRgn, rightRgn:GetFrameLevel() + 5,
             function() local c = ns.GetHoverGlowColor(); return c.r, c.g, c.b end,
             function(r, g, b)
+                EllesmereUI._PickerKeys(DB(), nil, "hoverGlowColor")
                 DB().hoverGlowColor = { r = r, g = g, b = b }
                 ns.RefreshHoverEffect()
                 UpdatePreview()

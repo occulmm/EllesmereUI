@@ -155,7 +155,7 @@ function ns.UFO_BuildArenaSection(parent, y)
     local W = EllesmereUI.Widgets
     local arena = env.db.profile.arena
     local on = arena.enabled == true
-    local row, h
+    local _, row, h
     local function Apply()
         if ns.UF_ApplyArenaSettings then ns.UF_ApplyArenaSettings() end
     end
